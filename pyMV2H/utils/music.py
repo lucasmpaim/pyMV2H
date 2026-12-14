@@ -1,5 +1,5 @@
 from pyMV2H.utils.convert_time import TimeConverter
-from pyMV2H.utils.comparators import note_comparator
+from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
 from pyMV2H.utils.voice import Voice
 
@@ -123,7 +123,7 @@ class Music:
         if self.__notes__ is None:
             return
 
-        self.__notes__.sort(key=note_comparator())
+        self.__notes__.sort(key=note_sort_key)
         for note in self.__notes__:
             self.__duration__ = max(self.__duration__, note.off_val)
             # Create music voices

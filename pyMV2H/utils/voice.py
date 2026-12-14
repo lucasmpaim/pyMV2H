@@ -4,7 +4,9 @@ from typing import Optional
 
 # from orderedset import OrderedSet
 
-from pyMV2H.utils.comparators import note_comparator, cluster_comparator
+from operator import itemgetter
+
+from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.pojos import NOTE
 import sys
 
@@ -46,12 +48,12 @@ class Voice:
         _cluster = self.__note_clusters__
         self.__note_clusters__ = OrderedDict(
             sorted(
-                _cluster.items(), key=cluster_comparator()
+                _cluster.items(), key=itemgetter(0)
             )
         )
 
         ordered_notes = list(self.__notes__)
-        ordered_notes.sort(key=note_comparator())
+        ordered_notes.sort(key=note_sort_key)
         self.__notes__ = ordered_notes
         # create new connections
         clusters = list(self.__note_clusters__.values())
