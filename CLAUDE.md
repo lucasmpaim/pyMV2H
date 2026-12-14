@@ -25,7 +25,7 @@ pyMV2H midi_converter -i in.mid -o out.txt
 pyMV2H compare_files -g reference.txt -t transcription.txt [-a] [-p <penalty>]
 ```
 
-CI (`.github/workflows/python-package.yml`) runs flake8 and pytest on every push for Python 3.7–3.9, so keep the code free of syntax newer than that unless the matrix is updated too.
+CI (`.github/workflows/python-package.yml`) runs flake8 and pytest on every push for Python 3.10–3.14 (the oldest and newest the `ubuntu-latest` runner offered when it was last updated), so keep the code free of syntax newer than 3.10 unless the matrix is updated too.
 
 ## Architecture
 
