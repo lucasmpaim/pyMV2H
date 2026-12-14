@@ -50,7 +50,7 @@ def _get_groupings(music: Music) -> [GROUPING]:
     next_tatum = next(tatums_iter, None)
     next_hierarchy = next(hierarchies_iter, None)
 
-    while next_hierarchy is not None and next_hierarchy.time <= next_tatum.time:
+    while next_hierarchy is not None and next_hierarchy.time <= current_tatum.time:
         current_hierarchy = next_hierarchy
         next_hierarchy = next(hierarchies_iter, None)
 
@@ -67,7 +67,7 @@ def _get_groupings(music: Music) -> [GROUPING]:
         current_tatum = next_tatum
         next_tatum = next(tatums_iter, None)
         tatum_num += 1
-        while next_hierarchy is not None and next_hierarchy.time <= next_tatum.time:
+        while next_hierarchy is not None and next_hierarchy.time <= current_tatum.time:
             current_hierarchy = next_hierarchy
             next_hierarchy = next(hierarchies_iter, None)
 
@@ -81,19 +81,22 @@ def _get_groupings(music: Music) -> [GROUPING]:
         # Sub beat
         if tatum_num % tatums_per_sub_beat == 0:
             if sub_beat_start != -1:
+                # Already started
                 groups.append(GROUPING(sub_beat_start, current_tatum.time))
-                sub_beat_start = current_tatum.time
+            sub_beat_start = current_tatum.time
 
         # Beat
         if tatum_num % tatums_per_beat == 0:
             if beat_start != -1:
+                # Already started
                 groups.append(GROUPING(beat_start, current_tatum.time))
-                beat_start = current_tatum.time
+            beat_start = current_tatum.time
 
         # Bar
         if tatum_num % tatums_per_bar == 0:
             if bar_start != -1:
+                # Already started
                 groups.append(GROUPING(bar_start, current_tatum.time))
-                bar_start = current_tatum.time
+            bar_start = current_tatum.time
 
     return groups
