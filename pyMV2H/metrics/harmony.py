@@ -27,7 +27,7 @@ def harmony_score(p_music: Music, t_music: Music):
 
         # Go through each ground truth key
         for p_index in range(len(p_music.__keys__)):
-            p_key = t_music.__keys__[p_index]
+            p_key = p_music.__keys__[p_index]
             next_p_key_time = (
                 duration
                 if p_index == len(p_music.__keys__) - 1
@@ -35,7 +35,7 @@ def harmony_score(p_music: Music, t_music: Music):
             )
 
             overlap_beginning = max(t_key.time, p_key.time)
-            overlap_ending = max(next_t_key_time, next_p_key_time)
+            overlap_ending = min(next_t_key_time, next_p_key_time)
 
             # check for valid overlap
             if overlap_ending > overlap_beginning:

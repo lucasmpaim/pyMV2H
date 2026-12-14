@@ -5,7 +5,7 @@ from tqdm import tqdm
 
 from pyMV2H.metrics import f1
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.algorithm_config import NON_ALIGNMENT_PENALTY
+from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.alignment_node import AlignmentNode
 from pyMV2H.utils.mv2h import MV2H
 
@@ -89,6 +89,8 @@ def _get_align_matrix(provided_file: Music, transcription_file: Music):
     t_notes_map = _get_note_pitch_maps(transcription_notes)
 
     ARRAY_SIZE = (len(provided_notes) + 1, len(transcription_notes) + 1)
+    # Read at call time, so a penalty set after import (the CLI's -p) takes effect.
+    penalty = algorithm_config.NON_ALIGNMENT_PENALTY
 
     previous_cells = create_list_of_size(ARRAY_SIZE[0], lambda: create_list_of_size(ARRAY_SIZE[1], list))
     distances = [[0 for _ in range(ARRAY_SIZE[1])] for _ in range(ARRAY_SIZE[0])] # create_list_of_size(ARRAY_SIZE[0], lambda: create_list_of_size(ARRAY_SIZE[1], 0))
@@ -102,8 +104,8 @@ def _get_align_matrix(provided_file: Music, transcription_file: Music):
         for i in range(1, ARRAY_SIZE[0]):
             distance = get_distance(p_notes_map[i - 1], t_notes_map[j - 1])
 
-            distance_i_1 = distances[i - 1][j] + NON_ALIGNMENT_PENALTY
-            distance_j_1 = distances[i][j - 1] + NON_ALIGNMENT_PENALTY
+            distance_i_1 = distances[i - 1][j] + penalty
+            distance_j_1 = distances[i][j - 1] + penalty
             distance_i_j_1 = distances[i - 1][j - 1] + distance
 
             min_distance = min(distance_j_1, distance_i_1, distance_i_j_1)

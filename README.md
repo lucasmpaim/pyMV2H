@@ -18,7 +18,7 @@ Using by shell:
 pyMV2H
 Usage:
   pyMV2H midi_converter -i <input_dir> -o <output_dir>
-  pyMV2H compare_files -g <reference_file> -t <transcription_file> [-a] [-p]
+  pyMV2H compare_files -g <reference_file> -t <transcription_file> [-a] [-p <penalty>]
   pyMV2H -h | --help
   pyMV2H --version
 Options:
@@ -28,7 +28,7 @@ Options:
   -t                                The transcription file
   -g                                The reference file
   -a                                Align both files
-  -p                                Set the DTW insertion and deletion penalties
+  -p <penalty>                      Set the DTW insertion and deletion penalties [default: 1.0]
 Examples:
   pyMV2H compare_files -g <reference_file> -t <transcription_file> -a -p 2.35
   pyMV2H midi_converter -i <midi_file> -o <output_dir>

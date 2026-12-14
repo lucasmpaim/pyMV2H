@@ -14,8 +14,7 @@ class CompareFilesCommand(Base):
         reference_file.read_if_needed()
         transcription_file.read_if_needed()
 
-        if self.options['-p']:
-            algorithm_config.NON_ALIGNMENT_PENALTY = float(self.options['-p'])
+        algorithm_config.NON_ALIGNMENT_PENALTY = float(self.options['-p'])
 
         if self.options['-a']:
             _, mv2h_metric = align_files(reference_file, transcription_file)

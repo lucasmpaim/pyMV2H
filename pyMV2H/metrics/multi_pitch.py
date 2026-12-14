@@ -1,12 +1,7 @@
-from functools import lru_cache
-
 from .f1 import f1_score
-from ..utils.freeze_args import freeze_args
 from ..utils.matches import note_match, match_note_list
 
 
-@freeze_args()
-@lru_cache(maxsize=128)
 def multi_pitch_accuracy(
     p_notes: list,
     t_notes: list,

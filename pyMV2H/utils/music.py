@@ -1,5 +1,3 @@
-from functools import lru_cache
-
 from pyMV2H.utils.convert_time import convert_time
 from pyMV2H.utils.comparators import note_comparator
 from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
