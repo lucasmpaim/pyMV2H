@@ -1,3 +1,4 @@
+from collections import defaultdict
 from typing import Optional
 
 from pyMV2H.utils.algorithm_config import ONSET_DELTA, GROUPING_EPSILON
@@ -37,38 +38,53 @@ def grouping_match(group_a: GROUPING, group_b: GROUPING) -> bool:
 def match_note_list(
     p_notes: list,
     t_notes: list,
-    export_decisions_in: Optional[str]=None,
-    line_prefix: Optional[str]=None
+    export_decisions_in: Optional[str] = None,
+    line_prefix: Optional[str] = None
 ) -> dict:
+    """
+    Match each note of t_notes with the first note of p_notes, not matched yet, that has the same pitch
+    and an onset within ONSET_DELTA.
+
+    :param p_notes: the notes of the ground truth
+    :param t_notes: the notes of the transcription
+    :param export_decisions_in: a csv file to append the decision for each note to (tp, fn or fp)
+    :param line_prefix: the first column of each line of that file
+    :return: a dict with the ground truth note for each matched transcription note
+    """
     match_notes = dict()
-    t_notes_copy = list(t_notes)
-    p_notes_copy = list(p_notes)
+
+    # The unmatched ground truth notes of each pitch, with their position, in the given order
+    p_notes_by_pitch = defaultdict(list)
+    for p_index, p_note in enumerate(p_notes):
+        p_notes_by_pitch[p_note.pitch].append((p_index, p_note))
+
+    matched_p_indexes = set()
+    unmatched_t_notes = list()
 
     with (open(export_decisions_in, 'a') if export_decisions_in else nullcontext()) as csv:
-        t_index = 0
-        while t_index < len(t_notes_copy):
-            t_note = t_notes_copy[t_index]
-            p_index = 0
-            while p_index < len(p_notes_copy):
-                p_note = p_notes_copy[p_index]
-                if note_match(t_note, p_note):
+        for t_note in t_notes:
+            candidates = p_notes_by_pitch.get(t_note.pitch, ())
+            for position, (p_index, p_note) in enumerate(candidates):
+                if abs(p_note.on - t_note.on) <= ONSET_DELTA:
                     # Found a match
                     match_notes[t_note] = p_note
+                    matched_p_indexes.add(p_index)
+                    del candidates[position]
                     _write_note_decision(csv, t_note, 'tp', line_prefix)
-                    t_notes_copy.pop(t_index)
-                    p_notes_copy.pop(p_index)
-                    t_index -= 1
                     break
-                p_index += 1
-            t_index += 1
+            else:
+                unmatched_t_notes.append(t_note)
 
-        for p_note in p_notes_copy:
-            _write_note_decision(csv, p_note, 'fn', line_prefix)
+        if csv is not None:
+            for p_index, p_note in enumerate(p_notes):
+                if p_index not in matched_p_indexes:
+                    _write_note_decision(csv, p_note, 'fn', line_prefix)
 
-        for t_note in t_notes_copy:
-            _write_note_decision(csv, t_note, 'fp', line_prefix)
+            for t_note in unmatched_t_notes:
+                _write_note_decision(csv, t_note, 'fp', line_prefix)
 
-        return match_notes
+    return match_notes
+
 
 def _write_note_decision(
     file,
