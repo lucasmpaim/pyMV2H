@@ -5,8 +5,9 @@ def convert_time(time: int, p_music, t_music, alignment, alignment_times) -> int
     if alignment_time is not None:
         return alignment_time
 
-    t_index = -1
     t_notes = t_music.get_notes_grouped_by_onset()
+    # The time is after every transcription anchor, unless the loop finds otherwise
+    t_index = len(t_notes)
 
     # Find the correct transcription anchor index to start with
     for index, t_note in enumerate(t_notes):
@@ -51,7 +52,8 @@ def convert_time(time: int, p_music, t_music, alignment, alignment_times) -> int
         return time
 
     if p_previous_anchor == -1:
-        if p_next_anchor != len(p_notes):
+        # Time is before the first anchor. Use the rate from the first anchor.
+        if p_next_next_anchor != len(p_notes):
             alignment_time = _convert_time(
                 time,
                 p_next_anchor,
@@ -65,11 +67,11 @@ def convert_time(time: int, p_music, t_music, alignment, alignment_times) -> int
             alignment_time = (
                     time -
                     t_notes[alignment[p_next_anchor]][0].on +
-                    p_notes[alignment[p_next_anchor]][0].on
+                    p_notes[p_next_anchor][0].on
             )
     elif p_next_anchor == len(p_notes):
         # Time is after the last anchor. Use the previous rate.
-        if p_previous_anchor != -1:
+        if p_previous_previous_anchor != -1:
             alignment_time = _convert_time(
                 time,
                 p_previous_previous_anchor,
@@ -83,7 +85,7 @@ def convert_time(time: int, p_music, t_music, alignment, alignment_times) -> int
             alignment_time = (
                     time -
                     t_notes[alignment[p_previous_anchor]][0].on +
-                    p_notes[alignment[p_previous_anchor]][0].on
+                    p_notes[p_previous_anchor][0].on
             )
     else:
         # Time is between anchor points
