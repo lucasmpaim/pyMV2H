@@ -1,0 +1,58 @@
+"""
+The values a piece of music is made of. All the times are in milliseconds.
+"""
+from typing import NamedTuple
+
+
+class Note(NamedTuple):
+    pitch: int
+    #: The time the note starts in the performance
+    on: int
+    #: The time the note starts in the score (quantized)
+    on_val: int
+    #: The time the note ends in the score (quantized)
+    off_val: int
+    voice: int
+
+
+class Tatum(NamedTuple):
+    time: int
+
+
+class Hierarchy(NamedTuple):
+    #: Beats per bar
+    bpb: int
+    #: Sub beats per beat
+    sbpb: int
+    #: Tatums per sub beat
+    tpsb: int
+    #: Length of the anacrusis, in tatums
+    al: int
+    time: int = 0
+
+
+class Key(NamedTuple):
+    #: The pitch class of the tonic, from 0 (C) to 11 (B)
+    tonic: int
+    is_major: bool
+    time: int = 0
+
+
+class Grouping(NamedTuple):
+    """A sub beat, a beat or a bar."""
+    start_time: int
+    end_time: int
+
+
+class TimeSignature(NamedTuple):
+    numerator: int
+    denominator: int
+
+
+class MV2HWeights(NamedTuple):
+    """The weight of each score in the MV2H average."""
+    multi_pitch: float = 1.
+    voice: float = 1.
+    metrical: float = 1.
+    note_value: float = 1.
+    harmonic: float = 1.

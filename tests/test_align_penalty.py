@@ -7,13 +7,13 @@ from unittest import TestCase
 from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.align_files import _get_align_matrix
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.pojos import NOTE
+from pyMV2H.utils.types import Note
 
 TRANSCRIPTION_DIR = os.path.join(os.path.dirname(__file__), 'input_files', 'transcription_files')
 
 
 def _music(pitches):
-    return Music([], [], [NOTE(pitch, i * 1000, i * 1000, i * 1000 + 500, 0) for i, pitch in enumerate(pitches)], [])
+    return Music([], [], [Note(pitch, i * 1000, i * 1000, i * 1000 + 500, 0) for i, pitch in enumerate(pitches)], [])
 
 
 class TestAlignPenalty(TestCase):

@@ -1,5 +1,5 @@
 from pyMV2H.utils.music import Music
-from ..utils.pojos import KEY
+from ..utils.types import Key
 
 
 def harmony_score(p_music: Music, t_music: Music):
@@ -48,7 +48,7 @@ def harmony_score(p_music: Music, t_music: Music):
     return weighted_correct_duration / duration
 
 
-def _get_key_score(p_note: KEY, t_note: KEY) -> float:
+def _get_key_score(p_note: Key, t_note: Key) -> float:
     """
     Get the score of a transcribed key given some ground truth.
     :param p_note:

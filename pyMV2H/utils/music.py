@@ -3,7 +3,7 @@ from operator import attrgetter
 
 from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.comparators import note_sort_key
-from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
+from pyMV2H.utils.types import Note, Tatum, Key, Hierarchy
 from pyMV2H.utils.voice import Voice
 
 
@@ -64,10 +64,10 @@ class Music:
 
                 if kind == 'Note':
                     # Note 47 46000 46000 46474 1
-                    notes.append(NOTE(*[int(value) for value in values]))
+                    notes.append(Note(*[int(value) for value in values]))
                 elif kind == 'Tatum':
                     # Tatum 3750
-                    tatums.append(TATUM(int(values[0])))
+                    tatums.append(Tatum(int(values[0])))
                 elif kind == 'Key':
                     # Key 0 Maj 0
                     keys.append(cls._parse_key(values))
@@ -79,17 +79,17 @@ class Music:
         return music
 
     @staticmethod
-    def _parse_key(values: list) -> KEY:
+    def _parse_key(values: list) -> Key:
         # Key 0 Maj 0 (the time is optional)
         time = int(values[2]) if len(values) > 2 else 0
-        return KEY(int(values[0]), values[1].lower() == 'maj', time)
+        return Key(int(values[0]), values[1].lower() == 'maj', time)
 
     @staticmethod
-    def _parse_hierarchy(values: list) -> HIERARCHY:
+    def _parse_hierarchy(values: list) -> Hierarchy:
         # Hierarchy 3,2 1 a=0 0 (the time is optional)
         beats_per_bar, sub_beats_per_beat = values[0].split(',')
         time = int(values[3]) if len(values) > 3 else 0
-        return HIERARCHY(
+        return Hierarchy(
             int(beats_per_bar), int(sub_beats_per_beat), int(values[1]), int(values[2].replace('a=', '')), time
         )
 
@@ -112,7 +112,7 @@ class Music:
         convert_time = TimeConverter(p_music, self, alignment)
 
         new_notes = [
-            NOTE(
+            Note(
                 note.pitch,
                 convert_time(note.on),
                 convert_time(note.on_val),
@@ -122,7 +122,7 @@ class Music:
         ]
 
         new_hierarchies = [
-            HIERARCHY(
+            Hierarchy(
                 hierarchy.bpb,
                 hierarchy.sbpb,
                 hierarchy.tpsb,
@@ -131,8 +131,8 @@ class Music:
             ) for hierarchy in self.hierarchies
         ]
 
-        new_tatums = [TATUM(convert_time(tatum.time)) for tatum in self.tatums]
+        new_tatums = [Tatum(convert_time(tatum.time)) for tatum in self.tatums]
 
-        new_keys = [KEY(key.tonic, key.is_major, convert_time(key.time)) for key in self.keys]
+        new_keys = [Key(key.tonic, key.is_major, convert_time(key.time)) for key in self.keys]
 
         return Music(new_tatums, new_keys, new_notes, new_hierarchies)

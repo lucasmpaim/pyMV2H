@@ -3,7 +3,7 @@ import os
 from ctypes import ArgumentError
 # from math import floor
 from pyMV2H.utils.comparators import note_sort_key
-from pyMV2H.utils.pojos import HIERARCHY
+from pyMV2H.utils.types import Hierarchy
 from pyMV2H.utils.midi_meta_tonic_map import key_signature_decode
 
 
@@ -31,7 +31,7 @@ class BaseConverter(abc.ABC):
         pass
 
     @abc.abstractmethod
-    def get_hierarchy(self) -> HIERARCHY:
+    def get_hierarchy(self) -> Hierarchy:
         pass
 
     @abc.abstractmethod
@@ -65,7 +65,7 @@ class BaseConverter(abc.ABC):
         f.close()
 
     def _convert_key_to_line(self, key) -> str:
-        # KEY(key, not is_minor, key.time)
+        # Key(key, not is_minor, key.time)
         tonality = 'Maj' if key.is_major else 'Min'
         time = key.time
         return f'Key {key.tonic} {tonality} {time}'

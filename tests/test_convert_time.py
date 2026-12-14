@@ -4,11 +4,11 @@ from unittest import TestCase
 
 from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.pojos import NOTE
+from pyMV2H.utils.types import Note
 
 
 def _music(onsets):
-    return Music([], [], [NOTE(60 + i, on, on, on + 100, 0) for i, on in enumerate(onsets)], [])
+    return Music([], [], [Note(60 + i, on, on, on + 100, 0) for i, on in enumerate(onsets)], [])
 
 
 class TestConvertTime(TestCase):

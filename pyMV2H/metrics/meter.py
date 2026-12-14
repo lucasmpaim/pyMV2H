@@ -4,7 +4,7 @@ from .f1 import f1_score
 from pyMV2H.utils.music import Music
 from ..utils.algorithm_config import GROUPING_EPSILON
 from ..utils.matches import grouping_match
-from ..utils.pojos import GROUPING, HIERARCHY, TATUM
+from ..utils.types import Grouping, Hierarchy, Tatum
 
 
 def meter_score(p_music: Music, t_music: Music):
@@ -32,14 +32,14 @@ def meter_score(p_music: Music, t_music: Music):
     return f1_score(true_positives, false_positives, false_negatives)
 
 
-def _get_groupings(music: Music) -> [GROUPING]:
+def _get_groupings(music: Music) -> list:
     groups = list()
 
     tatums_iter = iter(music.tatums)
     hierarchies_iter = iter(music.hierarchies)
 
-    current_tatum: TATUM = next(tatums_iter, None)
-    current_hierarchy: HIERARCHY = next(hierarchies_iter, None)
+    current_tatum: Tatum = next(tatums_iter, None)
+    current_hierarchy: Hierarchy = next(hierarchies_iter, None)
 
     if current_tatum is None or current_hierarchy is None:
         return list()
@@ -79,21 +79,21 @@ def _get_groupings(music: Music) -> [GROUPING]:
         if tatum_num % tatums_per_sub_beat == 0:
             if sub_beat_start != -1:
                 # Already started
-                groups.append(GROUPING(sub_beat_start, current_tatum.time))
+                groups.append(Grouping(sub_beat_start, current_tatum.time))
             sub_beat_start = current_tatum.time
 
         # Beat
         if tatum_num % tatums_per_beat == 0:
             if beat_start != -1:
                 # Already started
-                groups.append(GROUPING(beat_start, current_tatum.time))
+                groups.append(Grouping(beat_start, current_tatum.time))
             beat_start = current_tatum.time
 
         # Bar
         if tatum_num % tatums_per_bar == 0:
             if bar_start != -1:
                 # Already started
-                groups.append(GROUPING(bar_start, current_tatum.time))
+                groups.append(Grouping(bar_start, current_tatum.time))
             bar_start = current_tatum.time
 
     return groups

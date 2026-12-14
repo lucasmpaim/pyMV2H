@@ -2,7 +2,7 @@ from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
 from pyMV2H.metrics.voice import voice_score
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.algorithm_config import DURATION_DELTA
-from pyMV2H.utils.pojos import NOTE
+from pyMV2H.utils.types import Note
 
 
 def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voice_match=None) -> float:
@@ -28,7 +28,7 @@ def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voi
     return score_sum / len(notes_check)
 
 
-def _get_note_score(p_note: NOTE, t_note: NOTE) -> float:
+def _get_note_score(p_note: Note, t_note: Note) -> float:
     p_duration = abs(p_note.on_val - p_note.off_val)
     t_duration = abs(t_note.on_val - t_note.off_val)
 

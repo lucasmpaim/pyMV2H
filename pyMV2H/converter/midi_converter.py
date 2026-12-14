@@ -1,7 +1,7 @@
 from pyMV2H.converter.base import BaseConverter
 import pretty_midi
 from mido import MidiFile
-from pyMV2H.utils.pojos import TATUM, NOTE, MIDI_TIME_SIGNATURE, HIERARCHY, KEY
+from pyMV2H.utils.types import Tatum, Note, TimeSignature, Hierarchy, Key
 
 
 class MidiConverter(BaseConverter):
@@ -30,7 +30,7 @@ class MidiConverter(BaseConverter):
         tatums = list()
         while current_time <= file_duration:
             tatums.append(
-                TATUM(current_time)
+                Tatum(current_time)
             )
             current_time += milli_per_sub_beat
         return tatums
@@ -41,7 +41,7 @@ class MidiConverter(BaseConverter):
         for voice, instrument in enumerate(midi.instruments):
             for note in instrument.notes:
                 notes.append(
-                    NOTE(note.pitch,
+                    Note(note.pitch,
                          note.start * 1_000,
                          note.start * 1_000,
                          note.end * 1_000,
@@ -51,10 +51,10 @@ class MidiConverter(BaseConverter):
 
     def get_millis_per_sub_beat(self,
                                milli_seconds_per_quarter: float,
-                               time_signature: MIDI_TIME_SIGNATURE) -> float:
+                               time_signature: TimeSignature) -> float:
         return milli_seconds_per_quarter / self.sub_beats_per_quarter(time_signature)
 
-    def sub_beats_per_quarter(self, time_signature: MIDI_TIME_SIGNATURE) -> float:
+    def sub_beats_per_quarter(self, time_signature: TimeSignature) -> float:
         return (
             time_signature.denominator / 2
             if time_signature.numerator < 4 or time_signature.numerator % 3 != 0
@@ -63,12 +63,12 @@ class MidiConverter(BaseConverter):
         )
 
     @property
-    def _midi_time_signature(self) -> MIDI_TIME_SIGNATURE:
-        time_signature = MIDI_TIME_SIGNATURE(4, 4)  # create default time signature 4/4
+    def _midi_time_signature(self) -> TimeSignature:
+        time_signature = TimeSignature(4, 4)  # create default time signature 4/4
         mido_midi = MidiFile(self.file)
         for event in mido_midi:
             if event.type == 'time_signature':
-                return MIDI_TIME_SIGNATURE(event.numerator, event.denominator)
+                return TimeSignature(event.numerator, event.denominator)
         return time_signature
 
     def get_key_signature(self) -> list:
@@ -78,17 +78,17 @@ class MidiConverter(BaseConverter):
             if event.type == 'key_signature':
                 key = self._read_key(event.key)
                 is_minor = 'm' in event.key
-                all_keys.append(KEY(key, not is_minor, int(event.time * 1_000)))
+                all_keys.append(Key(key, not is_minor, int(event.time * 1_000)))
         return all_keys
 
-    def get_hierarchy(self) -> HIERARCHY:
+    def get_hierarchy(self) -> Hierarchy:
         time_signature = self._midi_time_signature
         beats_per_measure = time_signature.numerator
         sub_beats_per_beat = 2
         if time_signature.numerator > 3 and time_signature.numerator % 3 == 0:
             beats_per_measure = time_signature.numerator / 3
             sub_beats_per_beat = 3
-        return HIERARCHY(beats_per_measure, sub_beats_per_beat, 1, 0, 0)
+        return Hierarchy(beats_per_measure, sub_beats_per_beat, 1, 0, 0)
 
     def _read_key(self, key):
         from pyMV2H.utils.midi_meta_tonic_map import key_signature_decode

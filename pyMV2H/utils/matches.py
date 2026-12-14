@@ -2,11 +2,11 @@ from collections import defaultdict
 from typing import Optional
 
 from pyMV2H.utils.algorithm_config import ONSET_DELTA, GROUPING_EPSILON
-from pyMV2H.utils.pojos import NOTE, GROUPING
+from pyMV2H.utils.types import Note, Grouping
 from contextlib import nullcontext
 
 
-def note_match(note_a: NOTE, note_b: NOTE) -> bool:
+def note_match(note_a: Note, note_b: Note) -> bool:
     """
     Return if both notes match using ONSET_DELTA tolerance
     :param note_a: first note to check
@@ -19,7 +19,7 @@ def note_match(note_a: NOTE, note_b: NOTE) -> bool:
     )
 
 
-def grouping_match(group_a: GROUPING, group_b: GROUPING) -> bool:
+def grouping_match(group_a: Grouping, group_b: Grouping) -> bool:
     """
     Decide whether this grouping matches the given grouping, using the error threshold
     If both its start and end times are within the epsilon
@@ -88,7 +88,7 @@ def match_note_list(
 
 def _write_note_decision(
     file,
-    note: NOTE,
+    note: Note,
     decision: str,
     line_prefix: str
 ):

@@ -4,15 +4,15 @@ from unittest import TestCase
 
 from pyMV2H.metrics.harmony import harmony_score
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.pojos import KEY, NOTE
+from pyMV2H.utils.types import Key, Note
 
-C_MAJOR = KEY(0, True, 0)
-G_MAJOR_HALFWAY = KEY(7, True, 2000)
+C_MAJOR = Key(0, True, 0)
+G_MAJOR_HALFWAY = Key(7, True, 2000)
 
 
 def _music(*keys):
     # One note of 4 s, so that the piece lasts 4000 ms.
-    return Music([], list(keys), [NOTE(60, 0, 0, 4000, 0)], [])
+    return Music([], list(keys), [Note(60, 0, 0, 4000, 0)], [])
 
 
 class TestHarmonyScore(TestCase):

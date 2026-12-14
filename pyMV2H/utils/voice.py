@@ -2,7 +2,7 @@ from bisect import bisect_left, bisect_right
 from typing import Optional
 
 from pyMV2H.utils.comparators import note_sort_key
-from pyMV2H.utils.pojos import NOTE
+from pyMV2H.utils.types import Note
 
 
 class NoteCluster:
@@ -57,13 +57,13 @@ class Voice:
 
         self._connections_created = True
 
-    def get_cluster(self, note: NOTE) -> Optional[NoteCluster]:
+    def get_cluster(self, note: Note) -> Optional[NoteCluster]:
         cluster = self.note_clusters.get((note.on, note.off_val))
         if cluster is not None and note in cluster.notes:
             return cluster
         return None
 
-    def add_note(self, note: NOTE):
+    def add_note(self, note: Note):
         self.notes.append(note)
         key = (note.on, note.off_val)
         cluster = self.note_clusters.get(key)

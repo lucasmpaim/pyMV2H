@@ -5,13 +5,13 @@ from pyMV2H.metrics.note_value import note_value_score
 from pyMV2H.metrics.voice import voice_score
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.mv2h import MV2H
-from pyMV2H.utils.pojos import MV2H_WEIGHTS
+from pyMV2H.utils.types import MV2HWeights
 
 
 def mv2h(
         p_music: Music,
         t_music: Music,
-        weights: MV2H_WEIGHTS = MV2H_WEIGHTS()
+        weights: MV2HWeights = MV2HWeights()
 ):
 
     multi_pitch, multi_pitch_match = multi_pitch_accuracy(p_music.notes, t_music.notes, True)

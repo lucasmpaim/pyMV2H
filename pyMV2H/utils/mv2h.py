@@ -1,12 +1,12 @@
 from functools import total_ordering
 
-from pyMV2H.utils.pojos import MV2H_WEIGHTS
+from pyMV2H.utils.types import MV2HWeights
 
 
 @total_ordering
 class MV2H:
 
-    def __init__(self, multi_pitch, voice, harmony, meter, note_value, weights=MV2H_WEIGHTS()):
+    def __init__(self, multi_pitch, voice, harmony, meter, note_value, weights=MV2HWeights()):
         self._multi_pitch = multi_pitch
         self._voice = voice
         self._harmony = harmony
@@ -23,7 +23,7 @@ class MV2H:
                 self.weights.note_value
         )
 
-    def update_weights(self, weights: MV2H_WEIGHTS):
+    def update_weights(self, weights: MV2HWeights):
         self.weights = weights
 
     @property
