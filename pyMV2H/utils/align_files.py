@@ -1,49 +1,44 @@
 import math
-from functools import reduce
+from collections import Counter
 
 from tqdm import tqdm
 
-from pyMV2H.metrics import f1
-from pyMV2H.utils.music import Music
+from pyMV2H.metrics.f1 import f1_score
+from pyMV2H.metrics.mv2h import mv2h
 from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.alignment_node import AlignmentNode
+from pyMV2H.utils.music import Music
 from pyMV2H.utils.mv2h import MV2H
 
 
 def align_files(provided_file: Music, transcription_file: Music):
     """
-    Align based on DTW algorithm
+    Align the transcription with the ground truth, for a transcription which is not on the same clock.
+
+    Every alignment with the lowest DTW distance is tried, and the one with the best MV2H is kept.
+
+    :return: the aligned transcription and its MV2H
     """
-
-    from pyMV2H.metrics.mv2h import mv2h
-
-
     alignment_nodes = _get_possible_alignments(provided_file, transcription_file)
-    total = 0
     best = MV2H(0., 0., 0., 0., 0.)
     best_music = None
 
-    for node in alignment_nodes:
-        total += node.count
-
-    with tqdm(total=total) as pbar:
-        for node_alignment in alignment_nodes:
-            for j in range(node_alignment.count):
-                alignment = node_alignment.get_alignment(j)
-                shifted_music = transcription_file.align(provided_file, alignment)
-                candidate: MV2H = mv2h(provided_file, shifted_music)
+    with tqdm(total=sum(node.count for node in alignment_nodes)) as progress_bar:
+        for node in alignment_nodes:
+            for index in range(node.count):
+                shifted_music = transcription_file.align(provided_file, node.get_alignment(index))
+                candidate = mv2h(provided_file, shifted_music)
                 if candidate > best:
                     best = candidate
                     best_music = shifted_music
-                pbar.update()
+                progress_bar.update()
 
     return best_music, best
 
 
 def _get_possible_alignments(provided_file: Music, transcription_file: Music):
     previous_cells = _get_align_matrix(provided_file, transcription_file)
-    ARRAY_SIZE = len(previous_cells)
-    cache_matrix = create_list_of_size(ARRAY_SIZE, lambda: create_list_of_size(len(previous_cells[0]), list))
+    cache_matrix = [[list() for _ in row] for row in previous_cells]
     return _get_possible_alignments_from_matrix(
         len(previous_cells) - 1,
         len(previous_cells[0]) - 1,
@@ -99,31 +94,30 @@ def _get_possible_alignments_from_matrix(i: int, j: int, matrix: list, cache: li
 
 
 def _get_align_matrix(provided_file: Music, transcription_file: Music):
-    provided_notes = provided_file.get_notes_grouped_by_onset()
-    transcription_notes = transcription_file.get_notes_grouped_by_onset()
+    """
+    Fill the DTW matrix between the onsets of the ground truth (rows) and of the transcription (columns).
 
-    p_notes_map = _get_note_pitch_maps(provided_notes)
-    t_notes_map = _get_note_pitch_maps(transcription_notes)
+    :return: for each cell, the moves which reach it with the lowest distance: -1 from the row before
+     (the ground truth onset is aligned with nothing), 1 from the column before (the transcription onset
+     is aligned with nothing) and 0 from both (the two onsets are aligned).
+    """
+    # The pitches of each group of notes which share an onset, with how many times each one occurs
+    p_pitches = [Counter(note.pitch for note in notes) for notes in provided_file.get_notes_grouped_by_onset()]
+    t_pitches = [Counter(note.pitch for note in notes) for notes in transcription_file.get_notes_grouped_by_onset()]
 
-    ARRAY_SIZE = (len(provided_notes) + 1, len(transcription_notes) + 1)
+    rows, columns = len(p_pitches) + 1, len(t_pitches) + 1
     # Read at call time, so a penalty set after import (the CLI's -p) takes effect.
     penalty = algorithm_config.NON_ALIGNMENT_PENALTY
 
-    previous_cells = create_list_of_size(ARRAY_SIZE[0], lambda: create_list_of_size(ARRAY_SIZE[1], list))
-    distances = [[0 for _ in range(ARRAY_SIZE[1])] for _ in range(ARRAY_SIZE[0])] # create_list_of_size(ARRAY_SIZE[0], lambda: create_list_of_size(ARRAY_SIZE[1], 0))
-    distances[0] = [math.inf] * ARRAY_SIZE[1]
+    previous_cells = [[list() for _ in range(columns)] for _ in range(rows)]
+    distances = [[math.inf] * columns] + [[math.inf] + [0] * (columns - 1) for _ in range(rows - 1)]
     distances[0][0] = 0.
 
-    for i in range(1, ARRAY_SIZE[0]):
-        distances[i][0] = math.inf
-
-    for j in range(1, ARRAY_SIZE[1]):
-        for i in range(1, ARRAY_SIZE[0]):
-            distance = get_distance(p_notes_map[i - 1], t_notes_map[j - 1])
-
+    for j in range(1, columns):
+        for i in range(1, rows):
             distance_i_1 = distances[i - 1][j] + penalty
             distance_j_1 = distances[i][j - 1] + penalty
-            distance_i_j_1 = distances[i - 1][j - 1] + distance
+            distance_i_j_1 = distances[i - 1][j - 1] + get_distance(p_pitches[i - 1], t_pitches[j - 1])
 
             min_distance = min(distance_j_1, distance_i_1, distance_i_j_1)
             previous_cell = previous_cells[i][j]
@@ -137,56 +131,23 @@ def _get_align_matrix(provided_file: Music, transcription_file: Music):
     return previous_cells
 
 
-def _get_note_pitch_maps(notes_lists):
-    maps = list()
-    for note_list in notes_lists:
-        notes_dict = dict()
-        maps.append(notes_dict)
-        for note in note_list:
-            if note.pitch in notes_dict.keys():
-                notes_dict[note.pitch] = notes_dict[note.pitch] + 1
-            else:
-                notes_dict[note.pitch] = 1
-    return maps
-
-
-def get_distance(p_note_map, t_note_map):
+def get_distance(p_pitches: Counter, t_pitches: Counter) -> float:
     """
     Get the distance between a given ground truth note set and a possible transcription note set.
 
-    :param p_note_map: The pitch map of a ground truth note set.
-    :param t_note_map: he pitch map of a possible transcription note set.
+    :param p_pitches: The count of each pitch of a ground truth note set.
+    :param t_pitches: The count of each pitch of a possible transcription note set.
     :return: The alignment score. 1 - its F-measure.
     """
+    # This runs once for each cell of the DTW matrix: a plain loop is faster here than `p_pitches & t_pitches`
     true_positives = 0
-    false_positives = 0
-
-    for t_key, count in t_note_map.items():
-        if t_key in p_note_map:
-            p_count = p_note_map[t_key]
-            true_positives += min(count, p_count)
-            if count > p_count:
-                false_positives += count - p_count
-        else:
-            false_positives += count
+    for pitch, t_count in t_pitches.items():
+        p_count = p_pitches.get(pitch, 0)
+        true_positives += t_count if t_count < p_count else p_count
 
     if true_positives == 0:
         return 1.0
 
-    p_count = sum(p_note_map.values())
-    false_negatives = p_count - true_positives
-    return 1 - f1.f1_score(true_positives, false_positives, false_negatives)
-
-
-def create_list_of_size(size: int, value) -> list:
-    """
-    Helper function to create an list of size x with initial value
-    Use this method only for dynamic lists, make preference for numpy arrays initializers like:
-    np.zeros(SHAPE) etc.
-    :param size: size of the list
-    :param value: lambda function to initialize the value
-    :return: the list of size x with all elements equal to return of value
-    """
-    return [
-        value() if callable(value) else value for _ in range(size)
-    ]
+    false_positives = sum(t_pitches.values()) - true_positives
+    false_negatives = sum(p_pitches.values()) - true_positives
+    return 1 - f1_score(true_positives, false_positives, false_negatives)
