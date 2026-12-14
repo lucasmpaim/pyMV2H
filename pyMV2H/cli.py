@@ -29,16 +29,14 @@ from docopt import docopt
 from . import __version__
 
 
-def main():
+def main(argv=None):
     """Main CLI entrypoint."""
-    import pyMV2H.commands
-    options = docopt(__doc__, version=__version__)
+    from . import commands
+    options = docopt(__doc__, argv=argv, version=__version__)
     # Here we'll try to dynamically match the command the user is trying to run
     # with a pre-defined command class we've already created.
     for (k, v) in options.items():
-        if hasattr(pyMV2H.commands, k) and v:
-            module = getattr(pyMV2H.commands, k)
-            pyMV2H.commands = getmembers(module, isclass)
-            command = [command[1] for command in pyMV2H.commands if command[0] != 'Base'][0]
-            command = command(options)
-            command.run()
+        if hasattr(commands, k) and v:
+            module = getattr(commands, k)
+            command_classes = [cls for name, cls in getmembers(module, isclass) if name != 'Base']
+            command_classes[0](options).run()
