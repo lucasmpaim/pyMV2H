@@ -53,30 +53,49 @@ def _get_possible_alignments(provided_file: Music, transcription_file: Music):
 
 
 def _get_possible_alignments_from_matrix(i: int, j: int, matrix: list, cache: list):
-    alignments = cache[i][j]
-    if not len(alignments) == 0:
-        return alignments
+    """
+    Get the alignments which end at the cell (i, j) of the matrix, as a list of AlignmentNode.
 
-    if i == 0 and j == 0:
-        return alignments
+    Each cell is built from the cells before it. They are visited with an explicit stack instead of
+    recursion: a path through the matrix is as long as the two pieces together, which is more than
+    the recursion limit of Python for any piece with around a thousand onsets.
+    """
+    solved = set()
+    stack = [(i, j)]
 
-    for previous_cell in matrix[i][j]:
-        if previous_cell == -1:
-            # This transcription note was aligned with nothing in the ground truth.
-            alignments.append(
-                AlignmentNode(_get_possible_alignments_from_matrix(i - 1, j, matrix, cache), -1)
-            )
-        elif previous_cell == 1:
-            # This ground truth note was aligned with nothing in the transcription.
-            for node in _get_possible_alignments_from_matrix(i, j - 1, matrix, cache):
-                if node.value != -1:
-                    alignments.append(node)
-        else:
-            # The current transcription and ground truth notes were aligned.
-            alignments.append(
-                AlignmentNode(_get_possible_alignments_from_matrix(i - 1, j - 1, matrix, cache), j - 1)
-            )
-    return alignments
+    while stack:
+        i, j = stack[-1]
+        if (i, j) in solved:
+            stack.pop()
+            continue
+
+        moves = () if (i == 0 and j == 0) else matrix[i][j]
+        # -1: back in the transcription, 1: back in the ground truth, 0: back in both
+        previous_cells = {move: (i - (move != 1), j - (move != -1)) for move in moves}
+
+        missing = [cell for cell in previous_cells.values() if cell not in solved]
+        if missing:
+            # Come back to this cell when the cells it is built from are ready
+            stack.extend(missing)
+            continue
+
+        alignments = cache[i][j]
+        for move, (previous_i, previous_j) in previous_cells.items():
+            previous_alignments = cache[previous_i][previous_j]
+            if move == -1:
+                # This transcription note was aligned with nothing in the ground truth.
+                alignments.append(AlignmentNode(previous_alignments, -1))
+            elif move == 1:
+                # This ground truth note was aligned with nothing in the transcription.
+                alignments.extend(node for node in previous_alignments if node.value != -1)
+            else:
+                # The current transcription and ground truth notes were aligned.
+                alignments.append(AlignmentNode(previous_alignments, j - 1))
+
+        solved.add((i, j))
+        stack.pop()
+
+    return cache[i][j]
 
 
 def _get_align_matrix(provided_file: Music, transcription_file: Music):
