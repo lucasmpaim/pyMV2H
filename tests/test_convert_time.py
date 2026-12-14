@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from pyMV2H.utils.convert_time import convert_time
+from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.pojos import NOTE
 
@@ -19,7 +19,7 @@ class TestConvertTime(TestCase):
         self.transcription = _music([2500, 4500, 5500])
 
     def _convert(self, time, alignment):
-        return convert_time(time, self.reference, self.transcription, alignment, dict())
+        return TimeConverter(self.reference, self.transcription, alignment)(time)
 
     def test_time_on_an_anchor(self):
         self.assertEqual(self._convert(4500, [0, 1, 2]), 2000)

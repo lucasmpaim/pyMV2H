@@ -1,114 +1,50 @@
+from bisect import bisect_left
 
-def convert_time(time: int, p_music, t_music, alignment, alignment_times) -> int:
 
-    alignment_time = alignment_times.get(time, None)
-    if alignment_time is not None:
-        return alignment_time
+class TimeConverter:
+    """
+    Converts times from the clock of a transcription to the clock of the reference, given an alignment.
 
-    t_notes = t_music.get_notes_grouped_by_onset()
-    # The time is after every transcription anchor, unless the loop finds otherwise
-    t_index = len(t_notes)
+    An alignment is a list with, for each group of reference notes that share an onset, the index of the
+    transcription group it is aligned with, or -1 when it is aligned with nothing. Each aligned pair is
+    an anchor: a time on an anchor maps to the reference onset of that anchor, and any other time is
+    interpolated between the two anchors around it (or extrapolated from the two nearest ones).
+    """
 
-    # Find the correct transcription anchor index to start with
-    for index, t_note in enumerate(t_notes):
-        if t_note[0].on == time:
-            # Time matches an anchor exactly
-            t_index = index
-            break
+    def __init__(self, p_music, t_music, alignment: list):
+        p_groups = p_music.get_notes_grouped_by_onset()
+        t_groups = t_music.get_notes_grouped_by_onset()
 
-        if t_note[0].on > time:
-            # This anchor is past the time
-            t_index = index - 0.5
-            break
+        # Onset of each anchor on both clocks. Both lists are increasing: an alignment never goes back.
+        self._p_times = [p_groups[p_index][0].on for p_index, t_index in enumerate(alignment) if t_index != -1]
+        self._t_times = [t_groups[t_index][0].on for t_index in alignment if t_index != -1]
+        self._converted = dict()
 
-    p_notes = p_music.get_notes_grouped_by_onset()
-    p_previous_anchor = -1
-    p_previous_previous_anchor = -1
-    p_next_anchor = len(p_notes)
-    p_next_next_anchor = len(p_notes)
+    def __call__(self, time: int) -> int:
+        converted = self._converted.get(time)
+        if converted is None:
+            converted = self._converted[time] = self._convert(time)
+        return converted
 
-    for index, current_alignment in enumerate(alignment):
-        if current_alignment != -1:
-            if current_alignment == t_index:
-                # This is the correct time, exactly on the index
-                return p_notes[index][0].on
-            elif current_alignment < t_index:
-                # The time is past this anchor
-                p_previous_previous_anchor = p_previous_anchor
-                p_previous_anchor = index
-            else:
-                #  We are past the time
-                if p_next_anchor == len(p_notes):
-                    # This is the first anchor for which we are past the time
-                    p_next_anchor = index
-                else:
-                    # This is the 2nd anchor for which we are past the time
-                    p_next_next_anchor = index
-                    break
+    def _convert(self, time: int) -> int:
+        anchors = len(self._t_times)
+        if anchors == 0:
+            # Nothing was aligned
+            return time
 
-    if p_previous_anchor == -1 and p_next_anchor == len(p_notes):
-        # Nothing was aligned
-        alignment_times[time] = time
-        return time
+        # The first anchor which is not before the time
+        following = bisect_left(self._t_times, time)
+        if following < anchors and self._t_times[following] == time:
+            # Exactly on an anchor
+            return self._p_times[following]
 
-    if p_previous_anchor == -1:
-        # Time is before the first anchor. Use the rate from the first anchor.
-        if p_next_next_anchor != len(p_notes):
-            alignment_time = _convert_time(
-                time,
-                p_next_anchor,
-                p_next_next_anchor,
-                p_notes,
-                t_notes,
-                alignment
-            )
-        else:
+        if anchors == 1:
             # Only 1 anchor. Just linear shift.
-            alignment_time = (
-                    time -
-                    t_notes[alignment[p_next_anchor]][0].on +
-                    p_notes[p_next_anchor][0].on
-            )
-    elif p_next_anchor == len(p_notes):
-        # Time is after the last anchor. Use the previous rate.
-        if p_previous_previous_anchor != -1:
-            alignment_time = _convert_time(
-                time,
-                p_previous_previous_anchor,
-                p_previous_anchor,
-                p_notes,
-                t_notes,
-                alignment
-            )
-        else:
-            # Only 1 anchor. Just linear shift.
-            alignment_time = (
-                    time -
-                    t_notes[alignment[p_previous_anchor]][0].on +
-                    p_notes[p_previous_anchor][0].on
-            )
-    else:
-        # Time is between anchor points
-        alignment_time = _convert_time(
-                time,
-                p_previous_anchor,
-                p_next_anchor,
-                p_notes,
-                t_notes,
-                alignment
-        )
+            return time - self._t_times[0] + self._p_times[0]
 
-    alignment_times[time] = alignment_time
-    return int(alignment_time)
+        # Between two anchors, or else use the rate of the first two or of the last two
+        first = min(max(following - 1, 0), anchors - 2)
+        second = first + 1
 
-
-def _convert_time(time, previous_anchor, next_anchor, p_notes, t_notes, alignment) -> int:
-    p_previous_time = p_notes[previous_anchor][0].on
-    p_next_time = p_notes[next_anchor][0].on
-
-    t_previous_time = t_notes[alignment[previous_anchor]][0].on
-    t_next_time = t_notes[alignment[next_anchor]][0].on
-
-    rate = ((p_next_time - p_previous_time) / (t_next_time - t_previous_time))
-    return round(rate * (time - t_previous_time) + p_previous_time)
-
+        rate = (self._p_times[second] - self._p_times[first]) / (self._t_times[second] - self._t_times[first])
+        return round(rate * (time - self._t_times[first]) + self._p_times[first])

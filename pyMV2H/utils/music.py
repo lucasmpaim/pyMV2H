@@ -1,4 +1,4 @@
-from pyMV2H.utils.convert_time import convert_time
+from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.comparators import note_comparator
 from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
 from pyMV2H.utils.voice import Voice
@@ -141,15 +141,15 @@ class Music:
             voice.create_connections()
 
     def align(self, p_music, alignment: list):
-        align_times = dict()
+        convert_time = TimeConverter(p_music, self, alignment)
 
         # Convert each note into a new note
         new_notes = [
             NOTE(
                 note.pitch,
-                convert_time(note.on, p_music, self, alignment, align_times),
-                convert_time(note.on_val, p_music, self, alignment, align_times),
-                convert_time(note.off_val, p_music, self, alignment, align_times),
+                convert_time(note.on),
+                convert_time(note.on_val),
+                convert_time(note.off_val),
                 note.voice
             ) for note in self.__notes__
         ]
@@ -161,14 +161,14 @@ class Music:
                 hierarchy.sbpb,
                 hierarchy.tpsb,
                 hierarchy.al,
-                convert_time(hierarchy.time, p_music, self, alignment, align_times),
+                convert_time(hierarchy.time),
             ) for hierarchy in self.__hierarchy__
         ]
 
         # Convert each tatum
         new_tatums = [
             TATUM(
-                convert_time(tatum.time, p_music, self, alignment, align_times),
+                convert_time(tatum.time),
             ) for tatum in self.__tatums__
         ]
 
@@ -176,7 +176,7 @@ class Music:
             KEY(
                 key.tonic,
                 key.is_major,
-                convert_time(key.time, p_music, self, alignment, align_times),
+                convert_time(key.time),
             ) for key in self.__keys__
         ]
 
