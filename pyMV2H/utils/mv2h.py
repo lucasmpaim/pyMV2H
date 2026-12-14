@@ -1,6 +1,9 @@
+from functools import total_ordering
+
 from pyMV2H.utils.pojos import MV2H_WEIGHTS
 
 
+@total_ordering
 class MV2H:
 
     def __init__(self, multi_pitch, voice, harmony, meter, note_value, weights=MV2H_WEIGHTS()):
@@ -53,51 +56,27 @@ class MV2H:
                        self.multi_pitch
                ) / self.__sum_weights__()
 
-    def __gt__(self, other):
-        other: MV2H = other
-        if self.mv2h != other.mv2h:
-            return self.mv2h > other.mv2h
+    def __ordering_key__(self) -> tuple:
+        # The overall score first, then each score breaks the ties of the ones before
+        return self.mv2h, self.multi_pitch, self.voice, self.meter, self.note_value, self.harmony
 
-        if self.multi_pitch != other.multi_pitch:
-            return self.multi_pitch > other.multi_pitch
-
-        if self.voice != other.voice:
-            return self.voice > other.voice
-
-        if self.meter != other.meter:
-            return self.meter > other.meter
-
-        if self.note_value != other.note_value:
-            return self.note_value > other.note_value
-
-        if self.harmony != other.harmony:
-            return self.harmony > other.harmony
-
-        return False
+    def __eq__(self, other):
+        if not isinstance(other, MV2H):
+            return NotImplemented
+        return self.__ordering_key__() == other.__ordering_key__()
 
     def __lt__(self, other):
-        other: MV2H = other
-        if self.mv2h != other.mv2h:
-            return self.mv2h < other.mv2h
-
-        if self.multi_pitch != other.multi_pitch:
-            return self.multi_pitch < other.multi_pitch
-
-        if self.voice != other.voice:
-            return self.voice < other.voice
-
-        if self.meter != other.meter:
-            return self.meter < other.meter
-
-        if self.note_value != other.note_value:
-            return self.note_value < other.note_value
-
-        if self.harmony != other.harmony:
-            return self.harmony < other.harmony
-
-        return False
+        if not isinstance(other, MV2H):
+            return NotImplemented
+        return self.__ordering_key__() < other.__ordering_key__()
 
     def __repr__(self):
+        return (
+            f'MV2H(multi_pitch={self.__multi_pitch__!r}, voice={self.__voice__!r}, harmony={self.__harmony__!r}, '
+            f'meter={self.__meter__!r}, note_value={self.__note_value__!r}, weights={self.__weights__!r})'
+        )
+
+    def __str__(self):
         return f'''
 Multi-pitch:    {self.multi_pitch}
 Voice:          {self.voice}
