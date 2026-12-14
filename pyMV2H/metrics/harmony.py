@@ -1,12 +1,8 @@
 from pyMV2H.utils.music import Music
 from ..utils.pojos import KEY
-from ..utils.remove_duplicates import remove_duplicates_keys
 
 
 def harmony_score(p_music: Music, t_music: Music):
-    remove_duplicates_keys(p_music)
-    remove_duplicates_keys(t_music)
-
     if len(p_music.keys) == 0:
         # TODO: return chord progression score
         return 0.

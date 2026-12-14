@@ -5,7 +5,6 @@ from pyMV2H.utils.music import Music
 from ..utils.algorithm_config import GROUPING_EPSILON
 from ..utils.matches import grouping_match
 from ..utils.pojos import GROUPING, HIERARCHY, TATUM
-from ..utils.remove_duplicates import remove_duplicates_tatums, remove_duplicates_hierarchy
 
 
 def meter_score(p_music: Music, t_music: Music):
@@ -34,10 +33,6 @@ def meter_score(p_music: Music, t_music: Music):
 
 
 def _get_groupings(music: Music) -> [GROUPING]:
-    # Remove any duplicated key or tatum and sort them
-    remove_duplicates_tatums(music)
-    remove_duplicates_hierarchy(music)
-
     groups = list()
 
     tatums_iter = iter(music.tatums)

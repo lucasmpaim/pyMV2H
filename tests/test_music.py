@@ -54,3 +54,15 @@ class TestMusic(TestCase):
         music = Music([], [], [], [])
         self.assertEqual(music.get_notes_grouped_by_onset(), [])
         self.assertEqual(music.duration, 0)
+
+    def test_keeps_the_last_key_of_each_time(self):
+        keys = [KEY(0, True, 0), KEY(7, True, 0), KEY(2, True, 1000), KEY(9, True, 1000), KEY(4, True, 1000)]
+        self.assertEqual(Music([], keys, [], []).keys, [KEY(7, True, 0), KEY(4, True, 1000)])
+
+    def test_tatums_are_unique_and_sorted(self):
+        tatums = [TATUM(500), TATUM(0), TATUM(0), TATUM(500), TATUM(500), TATUM(250)]
+        self.assertEqual(Music(tatums, [], [], []).tatums, [TATUM(0), TATUM(250), TATUM(500)])
+
+    def test_keeps_the_last_hierarchy_of_each_time(self):
+        hierarchies = [HIERARCHY(4, 2, 1, 0, 0), HIERARCHY(3, 2, 1, 0, 0), HIERARCHY(2, 3, 1, 0, 0)]
+        self.assertEqual(Music([], [], [], hierarchies).hierarchies, [HIERARCHY(2, 3, 1, 0, 0)])

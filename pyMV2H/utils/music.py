@@ -7,18 +7,27 @@ from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
 from pyMV2H.utils.voice import Voice
 
 
+def _one_per_time(items) -> list:
+    """
+    Keep one item for each time, ordered by time.
+    When several items share a time the last one wins, like in the original MV2H.
+    """
+    return sorted({item.time: item for item in items}.values(), key=attrgetter('time'))
+
+
 class Music:
     """
     A piece of music: its notes (also split in voices), keys, tatums and metrical hierarchies.
-    All the times are in milliseconds.
+    All the times are in milliseconds. There is at most one key, one tatum and one hierarchy
+    for each time, and they are ordered by time.
     """
 
     def __init__(self, tatums, keys, notes, hierarchy):
         self.file_name = None
-        self.tatums = list(tatums)
-        self.keys = list(keys)
+        self.tatums = _one_per_time(tatums)
+        self.keys = _one_per_time(keys)
         self.notes = sorted(notes, key=note_sort_key)
-        self.hierarchies = list(hierarchy)
+        self.hierarchies = _one_per_time(hierarchy)
 
         # Create music voices
         self.voices = list()
@@ -61,9 +70,7 @@ class Music:
                     tatums.append(TATUM(int(values[0])))
                 elif kind == 'Key':
                     # Key 0 Maj 0
-                    key = cls._parse_key(values)
-                    if key not in keys:
-                        keys.append(key)
+                    keys.append(cls._parse_key(values))
                 elif kind == 'Hierarchy':
                     hierarchies.append(cls._parse_hierarchy(values))
 
