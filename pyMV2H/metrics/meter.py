@@ -1,5 +1,8 @@
+from bisect import bisect_left, bisect_right
+
 from .f1 import f1_score
 from pyMV2H.utils.music import Music
+from ..utils.algorithm_config import GROUPING_EPSILON
 from ..utils.matches import grouping_match
 from ..utils.pojos import GROUPING, HIERARCHY, TATUM
 from ..utils.remove_duplicates import remove_duplicates_tatums, remove_duplicates_hierarchy
@@ -12,21 +15,23 @@ def meter_score(p_music: Music, t_music: Music):
     t_groupings = _get_groupings(t_music)
     p_groupings = _get_groupings(p_music)
 
+    # The groupings are created in the order of their end time, so the ground truth groupings that
+    # can match a transcription grouping are next to each other.
+    p_end_times = [p_group.end_time for p_group in p_groupings]
+    p_matched = [False] * len(p_groupings)
     true_positives = 0
 
     for t_group in t_groupings:
-        p_group_index = 0
-        while p_group_index < len(p_groupings):
-            p_group = p_groupings[p_group_index]
-            if grouping_match(t_group, p_group):
+        first = bisect_left(p_end_times, t_group.end_time - GROUPING_EPSILON)
+        last = bisect_right(p_end_times, t_group.end_time + GROUPING_EPSILON, first)
+        for p_index in range(first, last):
+            if not p_matched[p_index] and grouping_match(t_group, p_groupings[p_index]):
+                p_matched[p_index] = True
                 true_positives += 1
-                p_groupings.pop(p_group_index)
-                p_group_index += 1
                 break
-            p_group_index += 1
 
     false_positives = len(t_groupings) - true_positives
-    false_negatives = len(p_groupings)
+    false_negatives = len(p_groupings) - true_positives
 
     return f1_score(true_positives, false_positives, false_negatives)
 
