@@ -9,7 +9,7 @@ from mido import Message, MetaMessage, MidiFile, MidiTrack
 
 from pyMV2H.converter.midi_converter import MidiConverter, key_tonic
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.types import Key
+from pyMV2H.utils.types import Hierarchy, Key
 
 MIDI_DIR = os.path.join(os.path.dirname(__file__), 'input_files', 'midi')
 
@@ -56,3 +56,18 @@ class TestMidiConverter(TestCase):
         midi.save(path)
 
         self.assertEqual(self._convert(path).keys, [Key(9, True, 0), Key(6, False, 1000)])
+
+    def test_compound_metre(self):
+        midi = MidiFile(ticks_per_beat=480)
+        track = MidiTrack()
+        midi.tracks.append(track)
+        track.append(MetaMessage('time_signature', numerator=6, denominator=8, time=0))
+        track.append(Message('note_on', note=60, velocity=64, time=0))
+        track.append(Message('note_off', note=60, velocity=0, time=1440))
+        path = self._temporary_file('.mid')
+        midi.save(path)
+
+        music = self._convert(path)
+        # 2 beats of 3 eighth notes; an eighth note is 250 ms at the default tempo
+        self.assertEqual(music.hierarchies, [Hierarchy(2, 3, 1, 0, 0)])
+        self.assertEqual([tatum.time for tatum in music.tatums], [0, 250, 500, 750, 1000, 1250, 1500])

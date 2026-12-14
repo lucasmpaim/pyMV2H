@@ -94,7 +94,7 @@ class MidiConverter(BaseConverter):
         time_signature = self._meta['time_signature']
         if self._is_compound(time_signature):
             # 6/8, 9/8, 12/8...: each beat is 3 sub beats
-            return Hierarchy(time_signature.numerator / 3, 3, 1, 0, 0)
+            return Hierarchy(time_signature.numerator // 3, 3, 1, 0, 0)
         return Hierarchy(time_signature.numerator, 2, 1, 0, 0)
 
     @staticmethod
