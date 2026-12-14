@@ -21,6 +21,10 @@ def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voi
             t_music.__notes__,
             return_match_notes=True
         )
+    if len(notes_check) == 0:
+        # No note has both its pitch and its voice right
+        return 0.
+
     score_sum = 0.
     for t_note in notes_check:
         score_sum += _get_note_score(multi_pinch_check[t_note], t_note)
@@ -32,7 +36,10 @@ def _get_note_score(p_note: NOTE, t_note: NOTE) -> float:
     t_duration = abs(t_note.on_val - t_note.off_val)
 
     diff = abs(p_duration - t_duration)
-    if diff < DURATION_DELTA:
+    if diff <= DURATION_DELTA:
         return 1.
+
+    if p_duration == 0:
+        return 0.
 
     return max(0.0, 1. - diff / p_duration)
