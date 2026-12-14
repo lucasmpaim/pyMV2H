@@ -4,7 +4,6 @@ from ctypes import ArgumentError
 # from math import floor
 from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.types import Hierarchy
-from pyMV2H.utils.midi_meta_tonic_map import key_signature_decode
 
 
 class BaseConverter(abc.ABC):

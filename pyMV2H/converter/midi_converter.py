@@ -4,6 +4,15 @@ from mido import MidiFile
 from pyMV2H.utils.types import Tatum, Note, TimeSignature, Hierarchy, Key
 
 
+def key_tonic(key_name: str) -> int:
+    """
+    The pitch class of the tonic (0 for C, up to 11 for B) of a key as mido names it: 'C', 'F#m', 'Bb', ...
+    """
+    natural = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}[key_name[0]]
+    accidental = {'#': 1, 'b': -1}.get(key_name[1:2], 0)
+    return (natural + accidental) % 12
+
+
 class MidiConverter(BaseConverter):
 
     def is_valid_file(self) -> bool:
@@ -73,13 +82,16 @@ class MidiConverter(BaseConverter):
 
     def get_key_signature(self) -> list:
         mido_midi = MidiFile(self.file)
-        all_keys = list()
+        # One key for each time: the tracks of a file usually repeat the key signature
+        keys_by_time = dict()
+        seconds = 0.
         for event in mido_midi:
+            # The time of an event is the time since the event before it
+            seconds += event.time
             if event.type == 'key_signature':
-                key = self._read_key(event.key)
-                is_minor = 'm' in event.key
-                all_keys.append(Key(key, not is_minor, int(event.time * 1_000)))
-        return all_keys
+                time = round(seconds * 1_000)
+                keys_by_time[time] = Key(key_tonic(event.key), not event.key.endswith('m'), time)
+        return list(keys_by_time.values())
 
     def get_hierarchy(self) -> Hierarchy:
         time_signature = self._midi_time_signature
@@ -89,10 +101,3 @@ class MidiConverter(BaseConverter):
             beats_per_measure = time_signature.numerator / 3
             sub_beats_per_beat = 3
         return Hierarchy(beats_per_measure, sub_beats_per_beat, 1, 0, 0)
-
-    def _read_key(self, key):
-        from pyMV2H.utils.midi_meta_tonic_map import key_signature_decode
-        for midi_entry, value in key_signature_decode.items():
-            if key == value:
-                return midi_entry[0]
-        return 0
