@@ -11,8 +11,6 @@ class CompareFilesCommand(Base):
 
         reference_file = Music.from_file(self.options['<reference_file>'])
         transcription_file = Music.from_file(self.options['<transcription_file>'])
-        reference_file.read_if_needed()
-        transcription_file.read_if_needed()
 
         algorithm_config.NON_ALIGNMENT_PENALTY = float(self.options['-p'])
 

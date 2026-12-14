@@ -1,149 +1,109 @@
+from itertools import groupby
+from operator import attrgetter
+
 from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.pojos import NOTE, TATUM, KEY, HIERARCHY
 from pyMV2H.utils.voice import Voice
 
 
-def need_read(fn):
-    def inner(*args, **kwargs):
-        music_instance = args[0]
-        music_instance.read_if_needed()
-        return fn(*args, **kwargs)
-
-    return inner
-
-
 class Music:
-
-    @classmethod
-    def from_file(cls, file_name):
-        music = cls(list(), list(), list(), list())
-        music.file_name = file_name
-        music._has_read = False
-        return music
+    """
+    A piece of music: its notes (also split in voices), keys, tatums and metrical hierarchies.
+    All the times are in milliseconds.
+    """
 
     def __init__(self, tatums, keys, notes, hierarchy):
         self.file_name = None
-        self.tatums = tatums
-        self.keys = keys
-        self.notes = notes
-        self.hierarchies = hierarchy
-        self._has_read = True
-        self.duration = 0.
+        self.tatums = list(tatums)
+        self.keys = list(keys)
+        self.notes = sorted(notes, key=note_sort_key)
+        self.hierarchies = list(hierarchy)
+
+        # Create music voices
         self.voices = list()
-        self._post_process()
-        self._notes_by_onset = list()
-
-    def read_if_needed(self):
-        if not self._has_read:
-            self.read()
-
-    def read(self):
-        self.tatums = list()
-        self.keys = list()
-        self.notes = list()
-        self.hierarchies = list()
-        self.voices = list()
-        self.duration = 0.
-        self._notes_by_onset = list()
-
-        with open(self.file_name, 'r') as file:
-            all_lines = file.readlines()
-            for line in all_lines:
-                self.parse_line(line)
-        self._has_read = True
-        self._post_process()
-
-    def parse_line(self, line):
-        if line.startswith('Note'):
-            self._parse_note(line)
-        if line.startswith('Key'):
-            self._parse_key(line)
-        if line.startswith('Hierarchy'):
-            self._parse_hierarchy(line)
-        if line.startswith('Tatum'):
-            self._parse_tatum(line)
-
-    def _parse_note(self, line):
-        # Note 47 46000 46000 46474 1
-        args = [int(x) for x in line.split(' ')[1:]]
-        note = NOTE(*args)
-        self.notes.append(note)
-
-    def _parse_tatum(self, line):
-        # Tatum 3750
-        args = [int(x) for x in line.split(' ')[1:]]
-        self.tatums.append(TATUM(*args))
-
-    def _parse_key(self, line):
-        # Key 0 Maj 0
-        args = line.split(' ')[1:]
-        key_to_add = KEY(int(args[0]), args[1].lower() == 'maj', int(args[2]))
-        if key_to_add not in self.keys:
-            self.keys.append(
-                key_to_add
-            )
-
-    def _parse_hierarchy(self, line):
-        # Hierarchy 3,2 1 a=0 0
-        args = [int(x) for x in line.replace(',', ' ').replace('a=', '').split(' ')[1:]]
-        if len(args) == 3:
-            # time is optional on original description, set it to zero by default
-            args.append(0)
-        self.hierarchies.append(HIERARCHY(*args))
-
-    @need_read
-    def get_notes_grouped_by_onset(self):
-
-        if len(self._notes_by_onset) != 0:
-            return self._notes_by_onset
-
-        notes = list()
-
-        most_recent_list = list()
-        most_recent_value_onset_time = self.notes[0].on
-        most_recent_list.append(self.notes[0])
-        notes.append(most_recent_list)
-
-        for note in self.notes[1:]:
-            if note.on == most_recent_value_onset_time:
-                most_recent_list.append(note)
-            else:
-                most_recent_list = list()
-                most_recent_value_onset_time = note.on
-                most_recent_list.append(note)
-                notes.append(most_recent_list)
-        self._notes_by_onset = notes
-        return notes
-
-    def _post_process(self):
-        """
-        Create music structure
-        """
-        if self.notes is None:
-            return
-
-        self.notes.sort(key=note_sort_key)
         for note in self.notes:
-            self.duration = max(self.duration, note.off_val)
-            # Create music voices
             while note.voice >= len(self.voices):
                 self.voices.append(Voice())
-            # add note to voice
             self.voices[note.voice].add_note(note)
-
-        if len(self.keys) > 0:
-            self.duration = max(self.duration, max(self.keys, key=lambda item: item.time).time)
-        if len(self.tatums) > 0:
-            self.duration = max(self.duration, max(self.tatums, key=lambda item: item.time).time)
-
         for voice in self.voices:
             voice.create_connections()
 
+        # The last time of the piece
+        self.duration = max(
+            [0.] +
+            [note.off_val for note in self.notes] +
+            [key.time for key in self.keys] +
+            [tatum.time for tatum in self.tatums]
+        )
+        self._notes_by_onset = None
+
+    @classmethod
+    def from_file(cls, file_name):
+        """
+        Read a file in the MV2H text format, as written by the converters.
+        Lines which are not a Note, a Tatum, a Key or a Hierarchy are ignored.
+        """
+        tatums, keys, notes, hierarchies = list(), list(), list(), list()
+
+        with open(file_name, 'r') as file:
+            for line in file:
+                fields = line.split()
+                if len(fields) == 0:
+                    continue
+                kind, values = fields[0], fields[1:]
+
+                if kind == 'Note':
+                    # Note 47 46000 46000 46474 1
+                    notes.append(NOTE(*[int(value) for value in values]))
+                elif kind == 'Tatum':
+                    # Tatum 3750
+                    tatums.append(TATUM(int(values[0])))
+                elif kind == 'Key':
+                    # Key 0 Maj 0
+                    key = cls._parse_key(values)
+                    if key not in keys:
+                        keys.append(key)
+                elif kind == 'Hierarchy':
+                    hierarchies.append(cls._parse_hierarchy(values))
+
+        music = cls(tatums, keys, notes, hierarchies)
+        music.file_name = file_name
+        return music
+
+    @staticmethod
+    def _parse_key(values: list) -> KEY:
+        # Key 0 Maj 0 (the time is optional)
+        time = int(values[2]) if len(values) > 2 else 0
+        return KEY(int(values[0]), values[1].lower() == 'maj', time)
+
+    @staticmethod
+    def _parse_hierarchy(values: list) -> HIERARCHY:
+        # Hierarchy 3,2 1 a=0 0 (the time is optional)
+        beats_per_bar, sub_beats_per_beat = values[0].split(',')
+        time = int(values[3]) if len(values) > 3 else 0
+        return HIERARCHY(
+            int(beats_per_bar), int(sub_beats_per_beat), int(values[1]), int(values[2].replace('a=', '')), time
+        )
+
+    def get_notes_grouped_by_onset(self) -> list:
+        """
+        The notes in lists of consecutive notes which share an onset time.
+        """
+        if self._notes_by_onset is None:
+            self._notes_by_onset = [list(group) for _, group in groupby(self.notes, key=attrgetter('on'))]
+        return self._notes_by_onset
+
     def align(self, p_music, alignment: list):
+        """
+        Create a copy of this music with its times converted to the clock of p_music.
+
+        :param p_music: the music to align with
+        :param alignment: for each list of p_music.get_notes_grouped_by_onset(), the index of the list of
+         this music which it is aligned with, or -1
+        """
         convert_time = TimeConverter(p_music, self, alignment)
 
-        # Convert each note into a new note
         new_notes = [
             NOTE(
                 note.pitch,
@@ -154,7 +114,6 @@ class Music:
             ) for note in self.notes
         ]
 
-        # Convert each hierarchy
         new_hierarchies = [
             HIERARCHY(
                 hierarchy.bpb,
@@ -165,19 +124,8 @@ class Music:
             ) for hierarchy in self.hierarchies
         ]
 
-        # Convert each tatum
-        new_tatums = [
-            TATUM(
-                convert_time(tatum.time),
-            ) for tatum in self.tatums
-        ]
+        new_tatums = [TATUM(convert_time(tatum.time)) for tatum in self.tatums]
 
-        new_keys = [
-            KEY(
-                key.tonic,
-                key.is_major,
-                convert_time(key.time),
-            ) for key in self.keys
-        ]
+        new_keys = [KEY(key.tonic, key.is_major, convert_time(key.time)) for key in self.keys]
 
         return Music(new_tatums, new_keys, new_notes, new_hierarchies)

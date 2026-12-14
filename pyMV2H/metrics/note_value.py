@@ -6,9 +6,6 @@ from pyMV2H.utils.pojos import NOTE
 
 
 def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voice_match=None) -> float:
-    p_music.read_if_needed()
-    t_music.read_if_needed()
-
     notes_check = voice_match
     multi_pinch_check = multi_pitch_match
 

@@ -9,9 +9,6 @@ from ..utils.remove_duplicates import remove_duplicates_tatums, remove_duplicate
 
 
 def meter_score(p_music: Music, t_music: Music):
-    p_music.read_if_needed()
-    t_music.read_if_needed()
-
     t_groupings = _get_groupings(t_music)
     p_groupings = _get_groupings(p_music)
 

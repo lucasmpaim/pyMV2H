@@ -6,9 +6,6 @@ from ..utils.voice import Voice
 
 
 def voice_score(p_music: Music, t_music: Music, return_match_mapping=False):
-    p_music.read_if_needed()
-    t_music.read_if_needed()
-
     provided_voices = [Voice() for _ in range(len(p_music.voices))]
     transcription_voices = [Voice() for _ in range(len(t_music.voices))]
     p_note_mapping = match_note_list(p_music.notes, t_music.notes)

@@ -14,7 +14,6 @@ class TestCompareFiles(TestCase):
 
     @classmethod
     def setUpClass(cls):
-
         current_path = os.path.dirname(__file__)
         current_path = os.path.join(current_path, '../../')
 
@@ -35,9 +34,7 @@ class TestCompareFiles(TestCase):
     def test_f0_output_export_file_correctly(self):
         midi_file = os.path.join(self._transcription_dir, 'Bach-846p-orig.mid.txt')
         music_a = Music.from_file(midi_file)
-        music_a.read_if_needed()
         music_b = Music.from_file(midi_file)
-        music_b.read_if_needed()
 
         _, path = tempfile.mkstemp(suffix='.mv2h')
         line_prefix = 'Bach-846p-orig'
@@ -60,7 +57,6 @@ class TestCompareFiles(TestCase):
 
 
     def test_mv2h_output_from_python_and_java_should_be_equal(self):
-
         with open(self._output_file, 'r') as out_test_cases:
             command_line = None
             metrics = {}

@@ -4,9 +4,6 @@ from ..utils.remove_duplicates import remove_duplicates_keys
 
 
 def harmony_score(p_music: Music, t_music: Music):
-    p_music.read_if_needed()
-    t_music.read_if_needed()
-
     remove_duplicates_keys(p_music)
     remove_duplicates_keys(t_music)
 

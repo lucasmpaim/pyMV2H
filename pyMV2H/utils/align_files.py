@@ -17,8 +17,6 @@ def align_files(provided_file: Music, transcription_file: Music):
 
     from pyMV2H.metrics.mv2h import mv2h
 
-    provided_file.read_if_needed()
-    transcription_file.read_if_needed()
 
     alignment_nodes = _get_possible_alignments(provided_file, transcription_file)
     total = 0
