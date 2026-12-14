@@ -1,3 +1,4 @@
+from bisect import bisect_left, bisect_right
 from collections import OrderedDict
 from typing import Optional
 
@@ -53,26 +54,21 @@ class Voice:
         ordered_notes.sort(key=note_comparator())
         self.__notes__ = ordered_notes
         # create new connections
-        for base_key in self.__note_clusters__.keys():
-            base_cluster = self.__note_clusters__[base_key]
+        clusters = list(self.__note_clusters__.values())
+        onsets = [cluster.onset_time for cluster in clusters]
 
-            for next_key in self.__note_clusters__.keys():
-                next_cluster = self.__note_clusters__[next_key]
-                if next_key == base_key:
-                    continue
-                if next_cluster.onset_time == base_cluster.offset_time:
-                    # Every note cluster which begins at this one's offset time.
-                    base_cluster.next_clusters.append(next_cluster)
-                elif next_cluster.onset_time > base_cluster.offset_time:
-                    if (
-                            len(base_cluster.next_clusters) == 0 or
-                            base_cluster.next_clusters[0].onset_time == next_cluster.onset_time
-                    ):
-                        # All note clusters at the earliest time after this one's offset time, if no
-                        # connections were added from rule
-                        base_cluster.next_clusters.append(next_cluster)
-                    else:
-                        break
+        for base_cluster in clusters:
+            # Every note cluster which begins at this one's offset time.
+            start = bisect_left(onsets, base_cluster.offset_time)
+            end = bisect_right(onsets, base_cluster.offset_time, start)
+            next_clusters = [cluster for cluster in clusters[start:end] if cluster is not base_cluster]
+
+            if len(next_clusters) == 0 and end < len(clusters):
+                # Otherwise, all note clusters at the earliest time after this one's offset time.
+                start, end = end, bisect_right(onsets, onsets[end], end)
+                next_clusters = [cluster for cluster in clusters[start:end] if cluster is not base_cluster]
+
+            base_cluster.next_clusters = next_clusters
         self.__connection_created__ = True
 
     def get_cluster(self, note: NOTE) -> Optional[NoteCluster]:
