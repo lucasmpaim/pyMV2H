@@ -1,61 +1,44 @@
 from bisect import bisect_left, bisect_right
-from collections import OrderedDict
 from typing import Optional
-
-# from orderedset import OrderedSet
-
-from operator import itemgetter
 
 from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.pojos import NOTE
-import sys
 
 
 class NoteCluster:
+    """
+    The notes of a voice which share an onset and an offset time.
+    """
+
     def __init__(self, onset_time, offset_time):
         self.onset_time = onset_time
         self.offset_time = offset_time
         self.notes = list()
         self.next_clusters = list()
 
-    @property
-    def key_string(self) -> str:
-        def format_string(value) -> str:
-            max_length = len(f'{sys.maxsize}')
-            return f'{value:0{max_length}d}'
-        return f'{format_string(self.onset_time)}_{format_string(self.offset_time)}'
-
     def __repr__(self):
-        return self.key_string
+        return f'NoteCluster({self.onset_time}, {self.offset_time})'
 
 
 class Voice:
 
     def __init__(self):
         self.__notes__ = list()
-        self.__note_clusters__ = OrderedDict()
+        # The clusters by (onset time, offset time)
+        self.__note_clusters__ = dict()
         self.__connection_created__ = False
 
     def create_connections(self):
-
+        """
+        Link each cluster to the clusters which follow it in the voice.
+        """
         if self.__connection_created__:
             return
 
-        # remove all previous connections
-        for cluster in self.__note_clusters__.values():
-            cluster.next_clusters = list()
+        self.__notes__.sort(key=note_sort_key)
+        # Order the clusters by onset, then offset. The keys are unique, so the clusters are never compared.
+        self.__note_clusters__ = dict(sorted(self.__note_clusters__.items()))
 
-        _cluster = self.__note_clusters__
-        self.__note_clusters__ = OrderedDict(
-            sorted(
-                _cluster.items(), key=itemgetter(0)
-            )
-        )
-
-        ordered_notes = list(self.__notes__)
-        ordered_notes.sort(key=note_sort_key)
-        self.__notes__ = ordered_notes
-        # create new connections
         clusters = list(self.__note_clusters__.values())
         onsets = [cluster.onset_time for cluster in clusters]
 
@@ -71,21 +54,20 @@ class Voice:
                 next_clusters = [cluster for cluster in clusters[start:end] if cluster is not base_cluster]
 
             base_cluster.next_clusters = next_clusters
+
         self.__connection_created__ = True
 
     def get_cluster(self, note: NOTE) -> Optional[NoteCluster]:
-        key = (NoteCluster(note.on, note.off_val)).key_string
-        cluster = self.__note_clusters__[key]
+        cluster = self.__note_clusters__.get((note.on, note.off_val))
         if cluster is not None and note in cluster.notes:
             return cluster
         return None
 
     def add_note(self, note: NOTE):
         self.__notes__.append(note)
-        cluster = NoteCluster(note.on, note.off_val)
-        key = cluster.key_string
-        if key not in self.__note_clusters__:
-            self.__note_clusters__[key] = cluster
-        else:
-            cluster = self.__note_clusters__[key]
+        key = (note.on, note.off_val)
+        cluster = self.__note_clusters__.get(key)
+        if cluster is None:
+            cluster = self.__note_clusters__[key] = NoteCluster(*key)
         cluster.notes.append(note)
+        self.__connection_created__ = False
