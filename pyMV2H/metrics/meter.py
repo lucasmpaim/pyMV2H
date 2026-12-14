@@ -4,7 +4,7 @@ from .f1 import f1_score
 from pyMV2H.utils.music import Music
 from ..utils.algorithm_config import GROUPING_EPSILON
 from ..utils.matches import grouping_match
-from ..utils.types import Grouping, Hierarchy, Tatum
+from ..utils.types import Grouping
 
 
 def meter_score(p_music: Music, t_music: Music):
@@ -33,67 +33,42 @@ def meter_score(p_music: Music, t_music: Music):
 
 
 def _get_groupings(music: Music) -> list:
-    groups = list()
-
-    tatums_iter = iter(music.tatums)
-    hierarchies_iter = iter(music.hierarchies)
-
-    current_tatum: Tatum = next(tatums_iter, None)
-    current_hierarchy: Hierarchy = next(hierarchies_iter, None)
-
-    if current_tatum is None or current_hierarchy is None:
+    """
+    The sub beats, beats and bars of a piece: a Grouping from each tatum which starts one to the next.
+    """
+    tatums, hierarchies = music.tatums, music.hierarchies
+    if len(tatums) == 0 or len(hierarchies) == 0:
         return list()
 
-    next_tatum = next(tatums_iter, None)
-    next_hierarchy = next(hierarchies_iter, None)
+    groups = list()
+    # The time the current sub beat, beat and bar started at
+    starts = [None, None, None]
+    hierarchy_index = 0
+    sizes = None
 
-    while next_hierarchy is not None and next_hierarchy.time <= current_tatum.time:
-        current_hierarchy = next_hierarchy
-        next_hierarchy = next(hierarchies_iter, None)
+    for tatum in tatums:
+        # The first hierarchy holds from the start; a later one from the first tatum at or after its time
+        new_hierarchy = sizes is None
+        while hierarchy_index + 1 < len(hierarchies) and hierarchies[hierarchy_index + 1].time <= tatum.time:
+            hierarchy_index += 1
+            new_hierarchy = True
 
-    tatums_per_sub_beat = current_hierarchy.tpsb
-    tatums_per_beat = tatums_per_sub_beat * current_hierarchy.sbpb
-    tatums_per_bar = tatums_per_beat * current_hierarchy.bpb
+        if new_hierarchy:
+            hierarchy = hierarchies[hierarchy_index]
+            tatums_per_beat = hierarchy.tpsb * hierarchy.sbpb
+            tatums_per_bar = tatums_per_beat * hierarchy.bpb
+            # Tatums in a sub beat, a beat and a bar
+            sizes = (hierarchy.tpsb, tatums_per_beat, tatums_per_bar)
+            # The position of this tatum in its bar
+            tatum_num = 0 if hierarchy.al == 0 else tatums_per_bar - hierarchy.al
+        else:
+            tatum_num += 1
 
-    tatum_num = 0 if current_hierarchy.al == 0 else tatums_per_bar - current_hierarchy.al
-    sub_beat_start = current_tatum.time if (tatum_num % tatums_per_sub_beat == 0) else -1
-    beat_start = current_tatum.time if (tatum_num % tatums_per_beat == 0) else -1
-    bar_start = current_tatum.time if (tatum_num % tatums_per_bar == 0) else -1
-
-    while next_tatum is not None:
-        current_tatum = next_tatum
-        next_tatum = next(tatums_iter, None)
-        tatum_num += 1
-        while next_hierarchy is not None and next_hierarchy.time <= current_tatum.time:
-            current_hierarchy = next_hierarchy
-            next_hierarchy = next(hierarchies_iter, None)
-
-            tatums_per_sub_beat = current_hierarchy.tpsb
-            tatums_per_beat = tatums_per_sub_beat * current_hierarchy.sbpb
-            tatums_per_bar = tatums_per_beat * current_hierarchy.bpb
-            tatum_num = 0 if current_hierarchy.al == 0 else tatums_per_bar - current_hierarchy.al
-
-        # Check for grouping starts/ends
-
-        # Sub beat
-        if tatum_num % tatums_per_sub_beat == 0:
-            if sub_beat_start != -1:
-                # Already started
-                groups.append(Grouping(sub_beat_start, current_tatum.time))
-            sub_beat_start = current_tatum.time
-
-        # Beat
-        if tatum_num % tatums_per_beat == 0:
-            if beat_start != -1:
-                # Already started
-                groups.append(Grouping(beat_start, current_tatum.time))
-            beat_start = current_tatum.time
-
-        # Bar
-        if tatum_num % tatums_per_bar == 0:
-            if bar_start != -1:
-                # Already started
-                groups.append(Grouping(bar_start, current_tatum.time))
-            bar_start = current_tatum.time
+        for level, size in enumerate(sizes):
+            if tatum_num % size == 0:
+                if starts[level] is not None:
+                    # Already started
+                    groups.append(Grouping(starts[level], tatum.time))
+                starts[level] = tatum.time
 
     return groups

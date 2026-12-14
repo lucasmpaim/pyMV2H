@@ -5,83 +5,66 @@ from ..utils.voice import Voice
 
 
 def voice_score(p_music: Music, t_music: Music, return_match_mapping=False):
-    provided_voices = [Voice() for _ in range(len(p_music.voices))]
-    transcription_voices = [Voice() for _ in range(len(t_music.voices))]
+    """
+    Computes the voice separation score: how many of the connections between consecutive notes of a voice
+    are the same in the transcription and in the ground truth, among the notes which were matched.
+
+    :param return_match_mapping: also return the transcription notes whose next notes were right,
+     which are the ones the note value score is computed on
+    """
     p_note_mapping = match_note_list(p_music.notes, t_music.notes)
 
+    # The voices of both pieces with only the matched notes
+    provided_voices = [Voice() for _ in p_music.voices]
+    transcription_voices = [Voice() for _ in t_music.voices]
+    for t_note, p_note in p_note_mapping.items():
+        provided_voices[p_note.voice].add_note(p_note)
+        transcription_voices[t_note.voice].add_note(t_note)
+
+    for voice in provided_voices + transcription_voices:
+        voice.create_connections()
+
     match_mapping = list()
-
-    for t_note in p_note_mapping.keys():
-        p_note = p_note_mapping[t_note]
-        provided_voices[p_note.voice].add_note(note=p_note)
-        transcription_voices[t_note.voice].add_note(note=t_note)
-
-    for voice in provided_voices:
-        voice.create_connections()
-
-    for voice in transcription_voices:
-        voice.create_connections()
-
     true_positives = 0
     false_positives = 0
     false_negatives = 0
 
-    # iterate over all voices on transcription
     for voice in transcription_voices:
-        # go to each cluster in the transcription voice
         for note_cluster in voice.note_clusters.values():
-            #  Create list of notes which are linked to in the transcription
-            next_transcription_notes = list()
-            for next_transcription_cluster in note_cluster.next_clusters:
-                next_transcription_notes += next_transcription_cluster.notes
+            # The notes which are linked to in the transcription
+            next_transcription_notes = note_cluster.next_notes()
 
-            # Go through each note in the note cluster
             for t_note in note_cluster.notes:
+                # Find the matching ground truth note and the notes which are linked to in the ground truth
                 p_note = p_note_mapping[t_note]
-
-                # Find the matching ground truth note and its place in its voice
-                p_voice: Voice = provided_voices[p_note.voice]
-                p_cluster = p_voice.get_cluster(p_note)
-
-                # Create list of notes which are linked to in the ground truth
-                next_p_notes_final = list()
-                for cluster in p_cluster.next_clusters:
-                    next_p_notes_final += cluster.notes
+                next_p_notes = provided_voices[p_note.voice].get_cluster(p_note).next_notes()
 
                 # Count how many tp, fp, and fn for these connection sets
-                connection_true_positives = len(match_note_list(next_transcription_notes, next_p_notes_final).keys())
+                connection_true_positives = len(match_note_list(next_transcription_notes, next_p_notes))
                 connection_false_positives = abs(connection_true_positives - len(next_transcription_notes))
-                connection_false_negatives = abs(connection_true_positives - len(next_p_notes_final))
+                connection_false_negatives = abs(connection_true_positives - len(next_p_notes))
 
                 # Normalize counts before adding to totals, so that each connection is weighted equally
-                out_weight = (len(next_p_notes_final) + len(next_transcription_notes)) / 2.
+                out_weight = (len(next_p_notes) + len(next_transcription_notes)) / 2.
                 if out_weight > 0:
                     true_positives += (connection_true_positives / (out_weight * len(note_cluster.notes)))
                     false_positives += (connection_false_positives / (out_weight * len(note_cluster.notes)))
                     false_negatives += (connection_false_negatives / (out_weight * len(note_cluster.notes)))
 
                 if return_match_mapping:
-                    # List of notes which are linked to in the original ground truth (including multi-pitch non-TPs)
-                    next_original_p_notes = list()
-                    for next_p_cluster in p_music.voices[p_note.voice].get_cluster(p_note).next_clusters:
-                        next_original_p_notes += next_p_cluster.notes
+                    # The notes which are linked to in the original ground truth (including multi-pitch non-TPs)
+                    next_original_p_notes = p_music.voices[p_note.voice].get_cluster(p_note).next_notes()
 
-                    # Both are the end of a voice
                     if len(next_original_p_notes) == 0 and len(next_transcription_notes) == 0:
+                        # Both are the end of a voice
                         match_mapping.append(t_note)
-                    else:
-                        match = False
-                        for p_next_note in next_original_p_notes:
-                            for t_next_note in next_transcription_notes:
-                                # Check if at least one original ground truth connection was correct
-                                if note_match(p_next_note, t_next_note):
-                                    match = True
-                                    match_mapping.append(t_note)
-                                    break
-                            if match:
-                                break
+                    elif any(
+                        note_match(p_next_note, t_next_note)
+                        for p_next_note in next_original_p_notes
+                        for t_next_note in next_transcription_notes
+                    ):
+                        # At least one original ground truth connection was correct
+                        match_mapping.append(t_note)
 
-    if return_match_mapping:
-        return f1_score(true_positives, false_positives, false_negatives), match_mapping
-    else:
-        return f1_score(true_positives, false_positives, false_negatives)
+    score = f1_score(true_positives, false_positives, false_negatives)
+    return (score, match_mapping) if return_match_mapping else score

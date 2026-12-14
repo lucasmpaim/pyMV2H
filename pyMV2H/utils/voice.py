@@ -16,6 +16,12 @@ class NoteCluster:
         self.notes = list()
         self.next_clusters = list()
 
+    def next_notes(self) -> list:
+        """
+        The notes this cluster is linked to: the ones of the clusters which follow it in its voice.
+        """
+        return [note for cluster in self.next_clusters for note in cluster.notes]
+
     def __repr__(self):
         return f'NoteCluster({self.onset_time}, {self.offset_time})'
 

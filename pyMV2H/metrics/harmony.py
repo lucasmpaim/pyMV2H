@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from pyMV2H.utils.music import Music
 from ..utils.types import Key
 
@@ -8,44 +10,25 @@ def harmony_score(p_music: Music, t_music: Music):
         return 0.
 
     duration = p_music.duration
-    score_map = dict()
+    # The time for which each key score occurs
+    time_by_score = defaultdict(int)
 
-    for t_index in range(len(t_music.keys)):
-        t_key = t_music.keys[t_index]
-        next_t_key_time = (
-            duration
-            if t_index == len(t_music.keys) - 1
-            else min(duration, t_music.keys[t_index + 1].time)
-        )
+    for t_key, t_key_end in _key_spans(t_music.keys, duration):
+        for p_key, p_key_end in _key_spans(p_music.keys, duration):
+            overlap = min(t_key_end, p_key_end) - max(t_key.time, p_key.time)
+            if overlap > 0:
+                time_by_score[_get_key_score(p_key, t_key)] += overlap
 
-        # Go through each ground truth key
-        for p_index in range(len(p_music.keys)):
-            p_key = p_music.keys[p_index]
-            next_p_key_time = (
-                duration
-                if p_index == len(p_music.keys) - 1
-                else min(duration, p_music.keys[p_index + 1].time)
-            )
-
-            overlap_beginning = max(t_key.time, p_key.time)
-            overlap_ending = min(next_t_key_time, next_p_key_time)
-
-            # check for valid overlap
-            if overlap_ending > overlap_beginning:
-                overlap_len = overlap_ending - overlap_beginning
-                score = _get_key_score(p_key, t_key)
-
-                # add score to map
-                if score not in score_map.keys():
-                    score_map[score] = overlap_len
-                else:
-                    score_map[score] += overlap_len
-
-    weighted_correct_duration = 0.
-    for score in score_map.keys():
-        weighted_correct_duration += score * score_map[score]
-
+    weighted_correct_duration = sum(score * time for score, time in time_by_score.items())
     return weighted_correct_duration / duration
+
+
+def _key_spans(keys: list, duration) -> list:
+    """
+    Each key with the time it ends at: the time of the next key, or the end of the piece.
+    """
+    ends = [min(duration, key.time) for key in keys[1:]] + [duration]
+    return list(zip(keys, ends))
 
 
 def _get_key_score(p_note: Key, t_note: Key) -> float:

@@ -25,11 +25,11 @@ class TestCompareFiles(TestCase):
         self.assertTrue(os.path.isfile(self._output_file), 'Can\'t find the output_file')
 
     def test_same_music_midi_should_return_a_perfect_match(self):
-      midi_file = os.path.join(self._transcription_dir, 'Bach-846p-orig.mid.txt')
-      music_a = Music.from_file(midi_file)
-      music_b = Music.from_file(midi_file)
-      result = mv2h(music_a, music_b)
-      self.assertEqual(result.mv2h, 1.)
+        midi_file = os.path.join(self._transcription_dir, 'Bach-846p-orig.mid.txt')
+        music_a = Music.from_file(midi_file)
+        music_b = Music.from_file(midi_file)
+        result = mv2h(music_a, music_b)
+        self.assertEqual(result.mv2h, 1.)
 
     def test_f0_output_export_file_correctly(self):
         midi_file = os.path.join(self._transcription_dir, 'Bach-846p-orig.mid.txt')
@@ -55,7 +55,6 @@ class TestCompareFiles(TestCase):
 
         os.remove(path)
 
-
     def test_mv2h_output_from_python_and_java_should_be_equal(self):
         with open(self._output_file, 'r') as out_test_cases:
             command_line = None
@@ -74,7 +73,7 @@ class TestCompareFiles(TestCase):
                 # next line is a command
                 elif not command_line:
                     command_line = line
-                #other lines are the metrics
+                # other lines are the metrics
                 else:
                     name, value = line.replace(' ', '').split(':')
                     metrics[name] = value
@@ -93,7 +92,6 @@ class TestCompareFiles(TestCase):
             )
         except CalledProcessError as e:
             raise RuntimeError("command '{}' return with error (code {}): {}".format(e.cmd, e.returncode, e.output))
-
 
         lines = output.split('\n'.encode())
         python_version_metrics = self.parse_pymv2h_output(lines)
