@@ -1,21 +1,20 @@
 import abc
 import os
-from ctypes import ArgumentError
-# from math import floor
+
 from pyMV2H.utils.comparators import note_sort_key
-from pyMV2H.utils.types import Hierarchy
+from pyMV2H.utils.types import Hierarchy, Key
 
 
 class BaseConverter(abc.ABC):
+    """
+    Writes a piece of music in the MV2H text format. A subclass reads it from some other format.
+    """
 
     def __init__(self, file, output):
+        if not os.path.exists(file):
+            raise FileNotFoundError(file)
         self.file = file
         self.output = output
-        if not self._check_if_file_exists():
-            raise ArgumentError('file', f'{self.file} not exists')
-
-    def _check_if_file_exists(self) -> bool:
-        return os.path.exists(self.file)
 
     @abc.abstractmethod
     def is_valid_file(self) -> bool:
@@ -38,33 +37,22 @@ class BaseConverter(abc.ABC):
         pass
 
     def convert_file(self):
-        f = open(self.output, "w")
-        # Write Notes
-        notes = self.get_notes()
-        notes.sort(key=note_sort_key)
-        f.writelines([
-            f'Note {round(x.pitch)} {round(x.on)} {round(x.on_val)} {round(x.off_val)} {round(x.voice)}\n' for x in notes
-        ])
-        # Write Tatums
-        tatums = self.get_tatum()
-        f.writelines([
-            f'Tatum {round(x.time)}\n' for x in tatums
-        ])
-
-        # Write Hierarchy
         hierarchy = self.get_hierarchy()
-        f.write(f'Hierarchy {hierarchy.bpb},{hierarchy.sbpb} {hierarchy.tpsb} a={hierarchy.al} {hierarchy.time}\n')
 
-        # Write Key Signature
-        key_signatures = self.get_key_signature()
-        f.writelines([
-            f'{self._convert_key_to_line(x)}\n' for x in key_signatures
-        ])
+        with open(self.output, 'w') as output:
+            for note in sorted(self.get_notes(), key=note_sort_key):
+                output.write(
+                    f'Note {round(note.pitch)} {round(note.on)} {round(note.on_val)} '
+                    f'{round(note.off_val)} {round(note.voice)}\n'
+                )
+            for tatum in self.get_tatum():
+                output.write(f'Tatum {round(tatum.time)}\n')
+            output.write(
+                f'Hierarchy {hierarchy.bpb},{hierarchy.sbpb} {hierarchy.tpsb} a={hierarchy.al} {hierarchy.time}\n'
+            )
+            for key in self.get_key_signature():
+                output.write(f'{self._convert_key_to_line(key)}\n')
 
-        f.close()
-
-    def _convert_key_to_line(self, key) -> str:
-        # Key(key, not is_minor, key.time)
+    def _convert_key_to_line(self, key: Key) -> str:
         tonality = 'Maj' if key.is_major else 'Min'
-        time = key.time
-        return f'Key {key.tonic} {tonality} {time}'
+        return f'Key {key.tonic} {tonality} {key.time}'
