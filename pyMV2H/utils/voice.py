@@ -23,23 +23,23 @@ class NoteCluster:
 class Voice:
 
     def __init__(self):
-        self.__notes__ = list()
+        self.notes = list()
         # The clusters by (onset time, offset time)
-        self.__note_clusters__ = dict()
-        self.__connection_created__ = False
+        self.note_clusters = dict()
+        self._connections_created = False
 
     def create_connections(self):
         """
         Link each cluster to the clusters which follow it in the voice.
         """
-        if self.__connection_created__:
+        if self._connections_created:
             return
 
-        self.__notes__.sort(key=note_sort_key)
+        self.notes.sort(key=note_sort_key)
         # Order the clusters by onset, then offset. The keys are unique, so the clusters are never compared.
-        self.__note_clusters__ = dict(sorted(self.__note_clusters__.items()))
+        self.note_clusters = dict(sorted(self.note_clusters.items()))
 
-        clusters = list(self.__note_clusters__.values())
+        clusters = list(self.note_clusters.values())
         onsets = [cluster.onset_time for cluster in clusters]
 
         for base_cluster in clusters:
@@ -55,19 +55,19 @@ class Voice:
 
             base_cluster.next_clusters = next_clusters
 
-        self.__connection_created__ = True
+        self._connections_created = True
 
     def get_cluster(self, note: NOTE) -> Optional[NoteCluster]:
-        cluster = self.__note_clusters__.get((note.on, note.off_val))
+        cluster = self.note_clusters.get((note.on, note.off_val))
         if cluster is not None and note in cluster.notes:
             return cluster
         return None
 
     def add_note(self, note: NOTE):
-        self.__notes__.append(note)
+        self.notes.append(note)
         key = (note.on, note.off_val)
-        cluster = self.__note_clusters__.get(key)
+        cluster = self.note_clusters.get(key)
         if cluster is None:
-            cluster = self.__note_clusters__[key] = NoteCluster(*key)
+            cluster = self.note_clusters[key] = NoteCluster(*key)
         cluster.notes.append(note)
-        self.__connection_created__ = False
+        self._connections_created = False

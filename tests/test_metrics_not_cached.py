@@ -24,11 +24,11 @@ class TestMetricsAreNotCached(TestCase):
         try:
             for _ in range(2):
                 multi_pitch_accuracy(
-                    music.__notes__, music.__notes__,
+                    music.notes, music.notes,
                     details_line_prefix='reference', export_details_in_file=path
                 )
             with open(path) as file:
-                self.assertEqual(len(file.readlines()), 2 * len(music.__notes__))
+                self.assertEqual(len(file.readlines()), 2 * len(music.notes))
         finally:
             os.remove(path)
 
@@ -38,7 +38,7 @@ class TestMetricsAreNotCached(TestCase):
         self.assertEqual(voice_score(reference, transcription), 1.)
 
         # Same object, new content.
-        transcription.__file_name__ = TRANSCRIPTION
+        transcription.file_name = TRANSCRIPTION
         transcription.read()
 
         expected = voice_score(reference, Music.from_file(TRANSCRIPTION))

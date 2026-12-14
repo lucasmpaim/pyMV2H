@@ -16,7 +16,7 @@ def mv2h(
     p_music.read_if_needed()
     t_music.read_if_needed()
 
-    multi_pitch, multi_pitch_match = multi_pitch_accuracy(p_music.__notes__, t_music.__notes__, True)
+    multi_pitch, multi_pitch_match = multi_pitch_accuracy(p_music.notes, t_music.notes, True)
     voice, voice_match = voice_score(p_music, t_music, True)
     harmony = harmony_score(p_music, t_music)
     meter = meter_score(p_music, t_music)

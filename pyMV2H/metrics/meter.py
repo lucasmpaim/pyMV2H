@@ -43,8 +43,8 @@ def _get_groupings(music: Music) -> [GROUPING]:
 
     groups = list()
 
-    tatums_iter = iter(music.__tatums__)
-    hierarchies_iter = iter(music.__hierarchy__)
+    tatums_iter = iter(music.tatums)
+    hierarchies_iter = iter(music.hierarchies)
 
     current_tatum: TATUM = next(tatums_iter, None)
     current_hierarchy: HIERARCHY = next(hierarchies_iter, None)

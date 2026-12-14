@@ -10,28 +10,28 @@ def harmony_score(p_music: Music, t_music: Music):
     remove_duplicates_keys(p_music)
     remove_duplicates_keys(t_music)
 
-    if len(p_music.__keys__) == 0:
+    if len(p_music.keys) == 0:
         # TODO: return chord progression score
         return 0.
 
-    duration = p_music.__duration__
+    duration = p_music.duration
     score_map = dict()
 
-    for t_index in range(len(t_music.__keys__)):
-        t_key = t_music.__keys__[t_index]
+    for t_index in range(len(t_music.keys)):
+        t_key = t_music.keys[t_index]
         next_t_key_time = (
             duration
-            if t_index == len(t_music.__keys__) - 1
-            else min(duration, t_music.__keys__[t_index + 1].time)
+            if t_index == len(t_music.keys) - 1
+            else min(duration, t_music.keys[t_index + 1].time)
         )
 
         # Go through each ground truth key
-        for p_index in range(len(p_music.__keys__)):
-            p_key = p_music.__keys__[p_index]
+        for p_index in range(len(p_music.keys)):
+            p_key = p_music.keys[p_index]
             next_p_key_time = (
                 duration
-                if p_index == len(p_music.__keys__) - 1
-                else min(duration, p_music.__keys__[p_index + 1].time)
+                if p_index == len(p_music.keys) - 1
+                else min(duration, p_music.keys[p_index + 1].time)
             )
 
             overlap_beginning = max(t_key.time, p_key.time)

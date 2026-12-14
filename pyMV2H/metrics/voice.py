@@ -9,9 +9,9 @@ def voice_score(p_music: Music, t_music: Music, return_match_mapping=False):
     p_music.read_if_needed()
     t_music.read_if_needed()
 
-    provided_voices = [Voice() for _ in range(len(p_music.__voices__))]
-    transcription_voices = [Voice() for _ in range(len(t_music.__voices__))]
-    p_note_mapping = match_note_list(p_music.__notes__, t_music.__notes__)
+    provided_voices = [Voice() for _ in range(len(p_music.voices))]
+    transcription_voices = [Voice() for _ in range(len(t_music.voices))]
+    p_note_mapping = match_note_list(p_music.notes, t_music.notes)
 
     match_mapping = list()
 
@@ -33,7 +33,7 @@ def voice_score(p_music: Music, t_music: Music, return_match_mapping=False):
     # iterate over all voices on transcription
     for voice in transcription_voices:
         # go to each cluster in the transcription voice
-        for note_cluster in voice.__note_clusters__.values():
+        for note_cluster in voice.note_clusters.values():
             #  Create list of notes which are linked to in the transcription
             next_transcription_notes = list()
             for next_transcription_cluster in note_cluster.next_clusters:
@@ -67,7 +67,7 @@ def voice_score(p_music: Music, t_music: Music, return_match_mapping=False):
                 if return_match_mapping:
                     # List of notes which are linked to in the original ground truth (including multi-pitch non-TPs)
                     next_original_p_notes = list()
-                    for next_p_cluster in p_music.__voices__[p_note.voice].get_cluster(p_note).next_clusters:
+                    for next_p_cluster in p_music.voices[p_note.voice].get_cluster(p_note).next_clusters:
                         next_original_p_notes += next_p_cluster.notes
 
                     # Both are the end of a voice

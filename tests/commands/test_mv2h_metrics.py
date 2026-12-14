@@ -42,8 +42,8 @@ class TestCompareFiles(TestCase):
         _, path = tempfile.mkstemp(suffix='.mv2h')
         line_prefix = 'Bach-846p-orig'
         accuracy = multi_pitch_accuracy(
-            music_a.__notes__,
-            music_b.__notes__,
+            music_a.notes,
+            music_b.notes,
             details_line_prefix=line_prefix,
             export_details_in_file=path
         )

@@ -10,13 +10,13 @@ from pyMV2H.utils.midi_meta_tonic_map import key_signature_decode
 class BaseConverter(abc.ABC):
 
     def __init__(self, file, output):
-        self.__file__ = file
-        self.__output__ = output
-        if not self.__check_if_file_exists__():
-            raise ArgumentError('file', f'{self.__file__} not exists')
+        self.file = file
+        self.output = output
+        if not self._check_if_file_exists():
+            raise ArgumentError('file', f'{self.file} not exists')
 
-    def __check_if_file_exists__(self) -> bool:
-        return os.path.exists(self.__file__)
+    def _check_if_file_exists(self) -> bool:
+        return os.path.exists(self.file)
 
     @abc.abstractmethod
     def is_valid_file(self) -> bool:
@@ -39,7 +39,7 @@ class BaseConverter(abc.ABC):
         pass
 
     def convert_file(self):
-        f = open(self.__output__, "w")
+        f = open(self.output, "w")
         # Write Notes
         notes = self.get_notes()
         notes.sort(key=note_sort_key)
@@ -59,12 +59,12 @@ class BaseConverter(abc.ABC):
         # Write Key Signature
         key_signatures = self.get_key_signature()
         f.writelines([
-            f'{self.__convert_key_to_line__(x)}\n' for x in key_signatures
+            f'{self._convert_key_to_line(x)}\n' for x in key_signatures
         ])
 
         f.close()
 
-    def __convert_key_to_line__(self, key) -> str:
+    def _convert_key_to_line(self, key) -> str:
         # KEY(key, not is_minor, key.time)
         tonality = 'Maj' if key.is_major else 'Min'
         time = key.time

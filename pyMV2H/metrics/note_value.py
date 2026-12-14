@@ -17,8 +17,8 @@ def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voi
 
     if multi_pinch_check is None:
         _, multi_pinch_check = multi_pitch_accuracy(
-            p_music.__notes__,
-            t_music.__notes__,
+            p_music.notes,
+            t_music.notes,
             return_match_notes=True
         )
     if len(notes_check) == 0:
