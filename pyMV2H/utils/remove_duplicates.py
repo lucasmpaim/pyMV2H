@@ -1,49 +1,35 @@
+from operator import attrgetter
+
 from pyMV2H.utils.music import Music
+
+
+def _one_per_time(items: list) -> list:
+    """
+    Keep one item for each time, ordered by time.
+    When several items share a time the last one wins, like in the original MV2H.
+    """
+    return sorted({item.time: item for item in items}.values(), key=attrgetter('time'))
 
 
 def remove_duplicates_keys(music: Music):
     """
-    Remove duplicate keys based on time, with this we don't need a OrderedSet
+    Remove duplicate keys based on time and sort them
     :param music: Music to remove the duplicate keys
     """
-    copy_keys = list(music.__keys__)
-    times = list()
-    for key in copy_keys:
-        if key.time in times:
-            copy_keys.remove(key)
-        else:
-            times.append(key.time)
-    copy_keys.sort(key=lambda element: element.time)
-    music.__keys__ = copy_keys
+    music.__keys__ = _one_per_time(music.__keys__)
 
 
 def remove_duplicates_tatums(music: Music):
     """
-    Remove duplicate tatums based on time, with this we don't need a OrderedSet
-    :param music: Music to remove the duplicate keys
+    Remove duplicate tatums based on time and sort them
+    :param music: Music to remove the duplicate tatums
     """
-    copy_tatums = list(music.__tatums__)
-    times = list()
-    for tatum in copy_tatums:
-        if tatum.time in times:
-            copy_tatums.remove(tatum)
-        else:
-            times.append(tatum.time)
-    copy_tatums.sort(key=lambda element: element.time)
-    music.__tatums__ = copy_tatums
+    music.__tatums__ = _one_per_time(music.__tatums__)
 
 
 def remove_duplicates_hierarchy(music: Music):
     """
-    Remove duplicate hierarchy based on time, with this we don't need a OrderedSet
-    :param music: Music to remove the duplicate keys
+    Remove duplicate hierarchies based on time and sort them
+    :param music: Music to remove the duplicate hierarchies
     """
-    copy_hierarchies = list(music.__hierarchy__)
-    times = list()
-    for hierarchy in copy_hierarchies:
-        if hierarchy.time in times:
-            copy_hierarchies.remove(hierarchy)
-        else:
-            times.append(hierarchy.time)
-    copy_hierarchies.sort(key=lambda element: element.time)
-    music.__hierarchy__ = copy_hierarchies
+    music.__hierarchy__ = _one_per_time(music.__hierarchy__)
