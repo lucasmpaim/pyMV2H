@@ -43,7 +43,7 @@ setup(
     classifiers=[],
     keywords='cli',
     packages=find_packages(exclude=['docs', 'tests*']),
-    install_requires=['docopt', 'pretty_midi', 'mido', 'tqdm'],
+    install_requires=['pretty_midi', 'mido', 'tqdm'],
     extras_require={
         'test': ['coverage', 'pytest', 'pytest-cov'],
     },
