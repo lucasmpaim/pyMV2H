@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "A python implementation of MV2H metric"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "Unlicense"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Lucas Mrowskovsky Paim", email = "lucas.mrowskovsky@pucpr.edu.br" }]
 keywords = ["mv2h", "music", "transcription", "evaluation", "metric", "midi"]
 dependencies = ["pretty_midi", "mido", "tqdm"]
