@@ -1,5 +1,5 @@
 
-## Unreleased
+## 2.0 - Pythonic
 
 This version changes the python API (see "Breaking changes"). The command line is the same.
 
