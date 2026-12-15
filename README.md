@@ -205,4 +205,4 @@ To release a version: change `__version__` in `pyMV2H/__init__.py`, add it to th
 
 - [x] Refactor code to be more pythonic
 
-- [x] Reduce the number of dependencies (`docopt` is gone; `pretty_midi`, `mido` and `tqdm` remain)
+- [x] Reduce the number of dependencies (`docopt`, `pretty_midi` and, with it, `numpy` are gone; `mido` and `tqdm` remain)

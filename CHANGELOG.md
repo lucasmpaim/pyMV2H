@@ -1,4 +1,9 @@
 
+## Unreleased
+
+* `pretty_midi` is no longer a dependency, and `numpy` goes with it: the MIDI converter reads the notes with `mido`, which was already used for everything else. Only `mido` and `tqdm` are installed with pyMV2H now;
+  * The converted files are the same. The only difference is for MIDI files with tempo changes outside of the first track (not valid, but they exist): the notes now follow those tempo changes, as the tatums and the keys already did.
+
 ## 2.0.1 - MIT
 
 * The license of the project is MIT: the package said "Unlicense" by mistake, and the repository now has a `LICENSE` file;

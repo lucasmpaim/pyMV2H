@@ -1,6 +1,7 @@
+from bisect import bisect_right
+from collections import defaultdict
 from functools import cached_property
 
-import pretty_midi
 from mido import MidiFile
 
 from pyMV2H.converter.base import BaseConverter
@@ -21,14 +22,14 @@ def key_tonic(key_name: str) -> int:
 
 class MidiConverter(BaseConverter):
     """
-    Converts a MIDI file. Each instrument is a voice.
+    Converts a MIDI file. Each instrument (a program on a channel of a track) is a voice.
     One tempo and one time signature are assumed for the whole file: the last tempo and the first
     time signature it sets.
     """
 
     @cached_property
-    def _pretty_midi(self) -> pretty_midi.PrettyMIDI:
-        return pretty_midi.PrettyMIDI(midi_file=self.file)
+    def _midi(self) -> MidiFile:
+        return MidiFile(self.file)
 
     @cached_property
     def _meta(self) -> dict:
@@ -38,7 +39,7 @@ class MidiConverter(BaseConverter):
         meta = dict(tempo=DEFAULT_TEMPO, time_signature=None, keys=dict(), seconds=0.)
 
         # Iterating a MidiFile merges its tracks; the time of an event is the time since the one before it
-        for event in MidiFile(self.file):
+        for event in self._midi:
             meta['seconds'] += event.time
             if event.type == 'set_tempo':
                 meta['tempo'] = event.tempo
@@ -55,17 +56,82 @@ class MidiConverter(BaseConverter):
 
     def is_valid_file(self) -> bool:
         try:
-            self._pretty_midi
+            self._midi
             return True
-        except OSError:
+        except (OSError, EOFError, ValueError):
             return False
 
     def get_notes(self) -> list:
-        return [
-            Note(note.pitch, note.start * 1_000, note.start * 1_000, note.end * 1_000, voice)
-            for voice, instrument in enumerate(self._pretty_midi.instruments)
-            for note in instrument.notes
-        ]
+        seconds_of = self._tick_to_seconds()
+        notes = list()
+        # The voice of each instrument, numbered in the order of their first note
+        voices = dict()
+
+        for track_index, track in enumerate(self._midi.tracks):
+            programs = defaultdict(int)
+            # The ticks at which the notes that are sounding started, by channel and pitch
+            open_notes = dict()
+            tick = 0
+
+            for event in track:
+                # The time of an event of a track is in ticks since the event before it
+                tick += event.time
+
+                if event.type == 'program_change':
+                    programs[event.channel] = event.program
+                elif event.type == 'note_on' and event.velocity > 0:
+                    open_notes.setdefault((event.channel, event.note), list()).append(tick)
+                elif event.type in ('note_off', 'note_on') and (event.channel, event.note) in open_notes:
+                    # A note_on without velocity also ends a note. It ends every note of this pitch,
+                    # except one which starts at this very tick.
+                    starts = open_notes.pop((event.channel, event.note))
+                    ended = [start for start in starts if start != tick]
+                    if len(ended) > 0 and len(ended) < len(starts):
+                        open_notes[(event.channel, event.note)] = [start for start in starts if start == tick]
+
+                    for start in ended:
+                        instrument = (programs[event.channel], event.channel, track_index)
+                        voice = voices.setdefault(instrument, len(voices))
+                        on, off = seconds_of(start) * 1_000, seconds_of(tick) * 1_000
+                        notes.append(Note(event.note, on, on, off, voice))
+
+        return notes
+
+    def _tick_to_seconds(self):
+        """
+        Create the function which gives the time, in seconds, of a tick, following every tempo of the file.
+        """
+        ticks_per_beat = self._midi.ticks_per_beat
+        tempo_changes = list()
+        for track in self._midi.tracks:
+            tick = 0
+            for event in track:
+                tick += event.time
+                if event.type == 'set_tempo':
+                    tempo_changes.append((tick, event.tempo))
+        # Stable: the tempos of the same tick stay in the order of the file
+        tempo_changes.sort(key=lambda change: change[0])
+
+        # The tick each tempo starts at, and the seconds of one tick at that tempo
+        starts, scales = [0], [60.0 / (120.0 * ticks_per_beat)]
+        for tick, tempo in tempo_changes:
+            scale = 60.0 / ((6e7 / tempo) * ticks_per_beat)
+            if tick == 0:
+                starts, scales = [0], [scale]
+            elif scale != scales[-1]:
+                starts.append(tick)
+                scales.append(scale)
+
+        # The time each tempo starts at
+        start_seconds = [0]
+        for index in range(1, len(starts)):
+            start_seconds.append(start_seconds[-1] + scales[index - 1] * (starts[index] - starts[index - 1]))
+
+        def seconds_of(tick: int) -> float:
+            index = bisect_right(starts, tick) - 1
+            return start_seconds[index] + scales[index] * (tick - starts[index])
+
+        return seconds_of
 
     def get_tatum(self) -> list:
         milli_seconds_per_quarter = self._meta['tempo'] / 1_000

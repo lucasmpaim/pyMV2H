@@ -9,7 +9,7 @@ from mido import Message, MetaMessage, MidiFile, MidiTrack
 
 from pyMV2H.converter.midi_converter import MidiConverter, key_tonic
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.types import Hierarchy, Key
+from pyMV2H.utils.types import Hierarchy, Key, Note
 
 MIDI_DIR = os.path.join(os.path.dirname(__file__), 'input_files', 'midi')
 
@@ -71,3 +71,89 @@ class TestMidiConverter(TestCase):
         # 2 beats of 3 eighth notes; an eighth note is 250 ms at the default tempo
         self.assertEqual(music.hierarchies, [Hierarchy(2, 3, 1, 0, 0)])
         self.assertEqual([tatum.time for tatum in music.tatums], [0, 250, 500, 750, 1000, 1250, 1500])
+
+
+class TestMidiNotes(TestCase):
+    """The notes are read with 480 ticks per beat: one beat is 500 ms at the default tempo."""
+
+    def _notes(self, *tracks):
+        midi = MidiFile(ticks_per_beat=480, type=1)
+        for events in tracks:
+            track = MidiTrack()
+            midi.tracks.append(track)
+            track.extend(events)
+        handle, path = tempfile.mkstemp(suffix='.mid')
+        os.close(handle)
+        self.addCleanup(os.remove, path)
+        midi.save(path)
+        notes = MidiConverter(file=path, output=path + '.txt').get_notes()
+        return sorted(Note(*[round(value) for value in note]) for note in notes)
+
+    def test_note_on_without_velocity_ends_a_note(self):
+        notes = self._notes([
+            Message('note_on', note=60, velocity=64, time=0),
+            Message('note_off', note=60, velocity=0, time=480),
+            Message('note_on', note=62, velocity=64, time=0),
+            Message('note_on', note=62, velocity=0, time=240),
+            # Never ends: it is not a note
+            Message('note_on', note=64, velocity=64, time=0),
+        ])
+        self.assertEqual(notes, [Note(60, 0, 0, 500, 0), Note(62, 500, 500, 750, 0)])
+
+    def test_times_follow_the_tempo_changes(self):
+        notes = self._notes([
+            Message('note_on', note=60, velocity=64, time=0),
+            Message('note_off', note=60, velocity=0, time=480),
+            # Twice as slow from the second beat on
+            MetaMessage('set_tempo', tempo=1_000_000, time=0),
+            Message('note_on', note=62, velocity=64, time=0),
+            Message('note_off', note=62, velocity=0, time=480),
+            Message('note_on', note=64, velocity=64, time=0),
+            Message('note_off', note=64, velocity=0, time=240),
+        ])
+        self.assertEqual(notes, [Note(60, 0, 0, 500, 0), Note(62, 500, 500, 1500, 0), Note(64, 1500, 1500, 2000, 0)])
+
+    def test_the_tempo_track_sets_the_time_of_every_track(self):
+        notes = self._notes(
+            [MetaMessage('set_tempo', tempo=250_000, time=0)],
+            [Message('note_on', note=60, velocity=64, time=480), Message('note_off', note=60, velocity=0, time=480)],
+        )
+        self.assertEqual(notes, [Note(60, 250, 250, 500, 0)])
+
+    def test_each_track_channel_and_program_is_a_voice(self):
+        notes = self._notes(
+            [
+                Message('note_on', channel=0, note=60, velocity=64, time=0),
+                Message('note_off', channel=0, note=60, velocity=0, time=480),
+                Message('note_on', channel=1, note=61, velocity=64, time=0),
+                Message('note_off', channel=1, note=61, velocity=0, time=480),
+                Message('program_change', channel=0, program=40, time=0),
+                Message('note_on', channel=0, note=62, velocity=64, time=0),
+                Message('note_off', channel=0, note=62, velocity=0, time=480),
+            ],
+            [
+                Message('note_on', channel=0, note=63, velocity=64, time=0),
+                Message('note_off', channel=0, note=63, velocity=0, time=480),
+            ],
+        )
+        self.assertEqual([(note.pitch, note.voice) for note in notes], [(60, 0), (61, 1), (62, 2), (63, 3)])
+
+    def test_repeated_pitch_which_restarts_when_it_ends(self):
+        notes = self._notes([
+            Message('note_on', note=60, velocity=64, time=0),
+            # The note ends and starts again at the same tick, in the "wrong" order
+            Message('note_on', note=60, velocity=64, time=480),
+            Message('note_off', note=60, velocity=0, time=0),
+            Message('note_off', note=60, velocity=0, time=480),
+        ])
+        self.assertEqual(notes, [Note(60, 0, 0, 500, 0), Note(60, 500, 500, 1000, 0)])
+
+    def test_file_which_is_not_midi(self):
+        handle, path = tempfile.mkstemp(suffix='.mid')
+        with os.fdopen(handle, 'w') as file:
+            file.write('this is not a MIDI file')
+        self.addCleanup(os.remove, path)
+        self.assertFalse(MidiConverter(file=path, output=path + '.txt').is_valid_file())
+        self.assertTrue(
+            MidiConverter(file=os.path.join(MIDI_DIR, 'target.mid'), output=path + '.txt').is_valid_file()
+        )

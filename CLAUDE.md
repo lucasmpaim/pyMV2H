@@ -33,7 +33,7 @@ Releasing: bump `__version__`, head the `CHANGELOG.md` section with the version,
 
 There are two stages, and they only communicate through a text file:
 
-1. **Convert** (`converter/`): `MidiConverter` reads a MIDI file once with `pretty_midi` (notes; each instrument becomes a voice) and once with `mido` (tempo, time signature, key signatures, length), both as cached properties, and writes the MV2H text format. `BaseConverter.convert_file` owns the output format; a new input format (MusicXML is on the README's to-do list) subclasses it and implements the `get_*` methods.
+1. **Convert** (`converter/`): `MidiConverter` reads a MIDI file with `mido` (the only MIDI dependency) and writes the MV2H text format. `get_notes` pairs note-ons with note-offs track by track and converts ticks to seconds through the file's tempo map; it reproduces what `pretty_midi` returned (same float arithmetic, same voice numbering: one voice per program/channel/track in order of first note), which was checked note for note on random files when `pretty_midi` was dropped, so change it with care. The tempo, time signature, key signatures and length come from one pass over mido's merged events. `BaseConverter.convert_file` owns the output format; a new input format (MusicXML is on the README's to-do list) subclasses it and implements the `get_*` methods.
 2. **Score** (`utils/music.py`, `metrics/`): `Music.from_file` parses that text format into a complete `Music`, and `metrics/mv2h.py::mv2h(reference, transcription)` computes the five sub-scores and returns an `MV2H` object (`utils/mv2h.py`).
 
 The text format, one record per line, all times in integer milliseconds:
