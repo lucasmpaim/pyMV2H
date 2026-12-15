@@ -1,13 +1,48 @@
 
 ## Unreleased
 
-* Fix the `-p` option of `compare_files`: it now takes a value (`-p <penalty>`) and the penalty is really used by the DTW alignment;
-* Fix the harmony score for pieces with more than one key: the reference keys were read from the transcription and the overlap between two keys was over-counted (the score could be greater than 1, or raise an `IndexError`). Scores of pieces with a single key don't change;
-* Remove the cache from `multi_pitch_accuracy` and `voice_score`:
-  * The multi_pitch details file was not written when the same call was repeated;
-  * The voice score was stale when a `Music` was read again;
-* Remove `pyMV2H.utils.freeze_args` (only used by the removed cache);
-* New unit tests
+This version changes the python API (see "Breaking changes"). The command line is the same.
+
+### Breaking changes
+
+* The data of a `Music` has plain names: `music.notes`, `music.keys`, `music.tatums`, `music.hierarchies`, `music.voices` and `music.duration` instead of `music.__notes__`, `music.__keys__`, ...;
+* `Music.from_file` reads the file immediately. `Music.read()` and `Music.read_if_needed()` are removed;
+* `pyMV2H.utils.pojos` is now `pyMV2H.utils.types`, with `Note`, `Tatum`, `Hierarchy`, `Key`, `Grouping`, `TimeSignature` and `MV2HWeights` instead of `NOTE`, `TATUM`, `HIERARCHY`, `KEY`, `GROUPING`, `MIDI_TIME_SIGNATURE` and `MV2H_WEIGHTS`;
+* `convert_time(...)` is replaced by the `TimeConverter` class;
+* Removed modules: `pyMV2H.commands`, `pyMV2H.utils.freeze_args`, `pyMV2H.utils.remove_duplicates`, `pyMV2H.utils.normalize_list_size` and `pyMV2H.utils.midi_meta_tonic_map`; `note_comparator` is now `note_sort_key`;
+* The converter raises `FileNotFoundError` for a missing file (it was `ctypes.ArgumentError`);
+* Python 3.10 or newer is required, and `docopt` is no longer a dependency.
+
+### Fixes
+
+* `-p` option of `compare_files`: it now takes a value (`-p <penalty>`) and the penalty is really used by the DTW alignment;
+* Harmony score for pieces with more than one key: the reference keys were read from the transcription and the overlap between two keys was over-counted (the score could be greater than 1, or raise an `IndexError`). Scores of pieces with a single key don't change;
+* The weights of `mv2h(..., weights)` were applied twice (a weight of 2 counted as 4);
+* Meter score of pieces with an anacrusis: the beats and bars which do not start on the first tatum were never counted. A change of hierarchy was also applied one tatum early;
+* Note value score: comparing two pieces without any matching note raised `ZeroDivisionError`, now it is 0;
+* Alignment (`-a`):
+  * It raised `RecursionError` for pieces with around 1000 different onsets or more;
+  * Times after the last note were converted with the first tempo of the alignment instead of the last, and an alignment with a single aligned onset raised `IndexError`;
+* Keys, tatums and hierarchies which share a time were not always removed;
+* MIDI converter:
+  * It wrote the number of sharps/flats of the key instead of its tonic (A major was `3`, now `9`), and the wrong time for a key change;
+  * Files in a compound metre (6/8, 9/8, 12/8) were written with a hierarchy that could not be read back;
+* `multi_pitch_accuracy` and `voice_score` are no longer cached: the multi_pitch details file was not written when the same call was repeated, and scores could be stale;
+* `cli.main()` could only be called once in a process.
+
+### Performance
+
+* The alignment (`-a`) is about 10 to 20 times faster (35 s -> 2 s and 170 s -> 9 s on the test files), with the same results;
+* Comparing files without alignment is also faster for long pieces;
+* The MIDI converter reads the file once instead of six times.
+
+### Other
+
+* The command line is built with `argparse`: each command has its own `--help` and the arguments are checked;
+* `MV2H` results can be compared with `==`, `<=` and `>=`, and `repr()` shows the scores in one line;
+* The packaging moved to `pyproject.toml`;
+* The CI runs on Python 3.10 to 3.14;
+* Many new unit tests (from 6 to 52).
 
 ## 1.1 - We're back
 
