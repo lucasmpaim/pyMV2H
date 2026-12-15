@@ -46,12 +46,12 @@ class Music:
         )
 
     @classmethod
-    def from_file(cls, file_name, round_times: bool = True):
+    def from_file(cls, file_name, round_times: bool = False):
         """
         Read a file in the MV2H text format, as written by the converters, or a MIDI file.
         In a text file, the lines which are not a Note, a Tatum, a Key or a Hierarchy are ignored.
 
-        :param round_times: for a MIDI file, round the times of the notes to whole milliseconds: see from_midi.
+        :param round_times: for a MIDI file, round its times to whole milliseconds: see from_midi.
          The times of a text file are whole milliseconds already.
 
         A MIDI file is converted each time it is read. To compare the same file many times it is faster
@@ -88,14 +88,16 @@ class Music:
         return music
 
     @classmethod
-    def from_midi(cls, file_name, round_times: bool = True):
+    def from_midi(cls, file_name, round_times: bool = False):
         """
         Convert a MIDI file, without writing the converted file.
 
-        :param round_times: round the times of the notes to whole milliseconds, as in a converted file
-         and in the original MV2H. Without it the notes have the exact times of the MIDI file, the ones
-         pretty_midi gives: that is what the F1 score of the notes needs to be the one of mir_eval, for
-         which a note 50.4 ms away from its reference is wrong, and not a note 50 ms away after rounding.
+        The notes have the exact times of the MIDI file, the ones pretty_midi gives. That is what the F1
+        score of the notes needs to be the one of mir_eval, for which a note 50.4 ms away from its
+        reference is wrong.
+
+        :param round_times: round the times to whole milliseconds, as a converted text file and the
+         original MV2H have them. That note is then 50 ms away, and right.
         """
         # Imported here: reading MIDI is not needed for the text files
         from pyMV2H.converter.midi_converter import MidiConverter

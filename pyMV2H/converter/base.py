@@ -45,32 +45,25 @@ class BaseConverter(abc.ABC):
     def get_key_signature(self) -> list:
         pass
 
-    def to_music(self, round_times: bool = True):
+    def to_music(self, round_times: bool = False):
         """
         Create the Music of the file directly, without writing it.
 
-        :param round_times: round the times to whole milliseconds, as they are when they are written.
-         The Music is then the same that Music.from_file reads from the file convert_file writes, which is
-         what the scores of MV2H are defined on. Without it the notes keep the exact times of the file.
+        :param round_times: round the times to whole milliseconds, as they are when they are written:
+         the Music is then the one Music.from_file reads from the file convert_file writes.
+         By default the times are the exact ones of the file.
         """
         from pyMV2H.utils.music import Music
         from pyMV2H.utils.types import Note, Tatum
 
         hierarchy = self.get_hierarchy()
-        notes = self.get_notes()
         if not round_times:
-            # Only the notes: the tatums, which are computed and not read, stay as in the written file
-            return Music(
-                tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
-                keys=self.get_key_signature(),
-                notes=[Note(round_half_up(note.pitch), note.onset, note.score_onset, note.score_offset, note.voice)
-                       for note in notes],
-                hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
-            )
+            return Music(self.get_tatum(), self.get_key_signature(), self.get_notes(), [hierarchy])
+
         return Music(
             tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
-            keys=self.get_key_signature(),
-            notes=[Note(*[round_half_up(value) for value in note]) for note in notes],
+            keys=[key._replace(time=round_half_up(key.time)) for key in self.get_key_signature()],
+            notes=[Note(*[round_half_up(value) for value in note]) for note in self.get_notes()],
             hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
         )
 
@@ -96,4 +89,4 @@ class BaseConverter(abc.ABC):
 
     def _convert_key_to_line(self, key: Key) -> str:
         tonality = 'Maj' if key.is_major else 'Min'
-        return f'Key {key.tonic} {tonality} {key.time}'
+        return f'Key {key.tonic} {tonality} {round_half_up(key.time)}'

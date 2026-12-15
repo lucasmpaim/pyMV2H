@@ -20,8 +20,9 @@ MV2H compares a transcription with its reference and gives five scores between 0
 | Note **V**alue | The duration of the notes |
 | **H**armony | The key |
 
-The scores are tested against the original implementation, and the F1 score of the notes against
-[mir_eval](https://github.com/mir-evaluation/mir_eval) too.
+Which notes of a transcription are right is decided as [mir_eval](https://github.com/mir-evaluation/mir_eval)
+decides it: the F1 score of the notes is the one of mir_eval, to the last digit, and that is tested. The other
+scores are tested against the original implementation. Where the two do not agree, mir_eval is the reference.
 
 # Install
 
@@ -96,17 +97,8 @@ score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30,
 | Fixed offset tolerance | `offset_tolerance=50` | `offset_ratio=0, offset_min_tolerance=0.05` |
 
 The scores are the same numbers mir_eval gives for the same files read with pretty_midi: the tests compare
-them on thousands of pieces. For that, `note_f1` reads a MIDI file with the exact times of its notes, where
-`compare` and `Music.from_file` round them to milliseconds, as MV2H does (a note 50.4 ms after its reference is
-wrong for mir_eval, and 50 ms after it once rounded). To get those exact times in a `Music`:
-
-```python
-from pyMV2H import Music
-
-reference = Music.from_file('reference.mid', round_times=False)
-```
-
-These options only change `note_f1`: `compare` always gives the MV2H as it is defined.
+them on thousands of pieces, and they were compared on real recordings. These options only change `note_f1`:
+`compare` always compares the onsets only, as MV2H is defined, and its Multi-pitch score is that F1.
 
 ### The transcription of a model which works on frames
 
@@ -151,7 +143,8 @@ for transcription_file in transcription_files:
 ```
 
 To keep the converted piece between runs, write it to a text file, which is read about ten times faster than
-the MIDI file:
+the MIDI file. Its times are whole milliseconds, so its scores can be a little different from the ones of the
+MIDI file (see [the text format](#the-text-format)):
 
 ```python
 from pyMV2H import MidiConverter, Music
@@ -280,6 +273,12 @@ Key <tonic, from 0 (C) to 11 (B)> <Maj|Min> <time>
 ```
 
 It is the format of the original MV2H, so the files of both can be used with each other.
+
+The times of a text file are whole milliseconds, as in the original MV2H, and the times of a MIDI file are not
+(a tick is 1.0417 ms at 480 ticks per beat and 120 BPM). A MIDI file is compared with its exact times, as
+mir_eval and pretty_midi do, so the scores of a converted file can be a little different from the scores of the
+MIDI file it came from: a note 50.4 ms after its reference is wrong, and right once both are rounded. To read a
+MIDI file with rounded times, as its converted file has them: `Music.from_file('piece.mid', round_times=True)`.
 
 ## The tolerances
 

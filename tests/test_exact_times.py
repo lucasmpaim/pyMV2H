@@ -101,26 +101,29 @@ class TestTimeFromSeconds(TestCase):
 
 class TestExactTimesOfAMidiFile(MidiTestCase):
 
-    def test_from_midi_rounds_to_milliseconds_unless_told_not_to(self):
+    def test_from_midi_has_the_exact_times_unless_told_to_round(self):
         # 1920 ticks per beat at 120 BPM: a tick is 0.2604 ms
         path = self.midi_of([(60, 193, 1920)], ticks_per_beat=1920)
-        rounded = Music.from_midi(path).notes[0]
-        exact = Music.from_midi(path, round_times=False).notes[0]
+        rounded = Music.from_midi(path, round_times=True).notes[0]
+        exact = Music.from_midi(path).notes[0]
 
         self.assertEqual((rounded.onset, rounded.score_offset), (50, 500))
         self.assertIs(type(rounded.onset), int)
         self.assertAlmostEqual(exact.onset, 50.260416, places=5)
         self.assertEqual(exact.onset.seconds, 60.0 / ((6e7 / 500_000) * 1920) * 193)
         self.assertEqual(exact.score_offset, 500)
-        self.assertEqual(Music.from_file(path, round_times=False).notes, [exact])
-        self.assertEqual(Music.from_file(path).notes, [rounded])
+        self.assertEqual(Music.from_file(path).notes, [exact])
+        self.assertEqual(Music.from_file(path, round_times=True).notes, [rounded])
 
-    def test_only_the_notes_keep_their_exact_times(self):
-        path = self.midi_of([(60, 193, 1920)], ticks_per_beat=1920)
-        rounded, exact = Music.from_midi(path), Music.from_midi(path, round_times=False)
-        self.assertEqual(exact.tatums, rounded.tatums)
+    def test_rounding_gives_whole_milliseconds_everywhere(self):
+        path = self.midi_of([(60, 193, 1921)], ticks_per_beat=1920, tempo=461_538)
+        rounded, exact = Music.from_midi(path, round_times=True), Music.from_midi(path)
+        self.assertEqual(len(exact.tatums), len(rounded.tatums))
+        self.assertTrue(all(tatum.time == round(tatum.time) for tatum in rounded.tatums))
+        self.assertFalse(all(tatum.time == round(tatum.time) for tatum in exact.tatums))
+        for exact_tatum, rounded_tatum in zip(exact.tatums, rounded.tatums):
+            self.assertAlmostEqual(exact_tatum.time, rounded_tatum.time, delta=0.5)
         self.assertEqual(exact.hierarchies, rounded.hierarchies)
-        self.assertEqual(exact.keys, rounded.keys)
 
     def test_note_f1_does_not_take_a_note_which_is_only_right_after_rounding(self):
         # The reference starts 50.26 ms after the transcription: over the 50 ms, and 50 ms once rounded
@@ -128,21 +131,23 @@ class TestExactTimesOfAMidiFile(MidiTestCase):
         transcription = self.midi_of([(60, 0, 1920)], ticks_per_beat=1920)
 
         self.assertEqual(pyMV2H.note_f1(reference, transcription).f1, 0.)
-        # The rounded times are still what MV2H is computed on, and what a Music read without option has
-        self.assertEqual(pyMV2H.compare(reference, transcription).multi_pitch, 1.)
-        self.assertEqual(pyMV2H.note_f1(Music.from_file(reference), Music.from_file(transcription)).f1, 1.)
+        self.assertEqual(pyMV2H.compare(reference, transcription).multi_pitch, 0.)
+        self.assertEqual(pyMV2H.note_f1(Music.from_file(reference), Music.from_file(transcription)).f1, 0.)
+        # With the times rounded to milliseconds, as a converted file has them, the note is right
+        rounded = [Music.from_file(path, round_times=True) for path in (reference, transcription)]
+        self.assertEqual(pyMV2H.note_f1(*rounded).f1, 1.)
+        self.assertEqual(pyMV2H.compare(*rounded).multi_pitch, 1.)
 
     def test_note_f1_takes_a_note_which_is_right_for_mir_eval(self):
         # 24000 ticks per beat: 2401 ticks are 50.02 ms, which mir_eval rounds to 50 ms
         reference = self.midi_of([(60, 2401, 48_000)], ticks_per_beat=24_000)
         transcription = self.midi_of([(60, 0, 48_000)], ticks_per_beat=24_000)
-        exact = Music.from_midi(reference, round_times=False).notes[0]
+        exact = Music.from_midi(reference).notes[0]
         self.assertGreater(exact.onset, 50)
 
         self.assertEqual(pyMV2H.note_f1(reference, transcription).f1, 1.)
         self.assertEqual(
-            multi_pitch_accuracy(Music.from_midi(reference, round_times=False).notes,
-                                 Music.from_midi(transcription, round_times=False).notes), 1.
+            multi_pitch_accuracy(Music.from_midi(reference).notes, Music.from_midi(transcription).notes), 1.
         )
 
     def test_a_text_file_is_read_as_before(self):
@@ -152,7 +157,7 @@ class TestExactTimesOfAMidiFile(MidiTestCase):
         self.assertEqual(
             pyMV2H.note_f1(reference, transcription).f1, pyMV2H.compare(reference, transcription).multi_pitch
         )
-        self.assertEqual(Music.from_file(reference, round_times=False).notes, Music.from_file(reference).notes)
+        self.assertEqual(Music.from_file(reference, round_times=True).notes, Music.from_file(reference).notes)
 
     def test_plain_notes_with_times_which_are_not_whole_milliseconds(self):
         reference = [Note(60, 17425.4166, 17425.4166, 18000, 0), Note(62, 7281.8376, 7281.8376, 8000, 0)]

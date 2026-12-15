@@ -68,9 +68,10 @@ def match_notes(
     once, with a note of the same pitch which starts within onset_tolerance of it and, when
     offset_tolerance or offset_ratio is given, also ends close enough to it.
 
-    Only with the onsets, each transcription note takes the first free reference note in the given
-    order, which is how MV2H defines its matches. With the offsets too that could leave out notes which
-    have a match, so the largest possible set of matches is found.
+    As many notes as possible are matched: it is the matching of mir_eval, which is the reference for
+    it. Only with the onsets, each transcription note takes the first free reference note in the given
+    order, as in the original MV2H, and that is already the most there can be when the notes are in the
+    order of their onsets; otherwise, and with the offsets, the largest set of matches is searched for.
 
     :param reference_notes: the notes of the reference (the ground truth)
     :param transcription_notes: the notes of the transcription
@@ -136,7 +137,11 @@ def _match_indexes(
         indexes_by_pitch[note.pitch].append(index)
 
     if offset_tolerance is None and offset_ratio is None:
-        return _first_free_matches(reference_notes, transcription_notes, indexes_by_pitch, onset_tolerance)
+        reference_index_of = _first_free_matches(reference_notes, transcription_notes, indexes_by_pitch, onset_tolerance)
+        # In the order of the onsets, taking the first free note already matches as many notes as can be
+        if not (_in_onset_order(reference_notes) and _in_onset_order(transcription_notes)):
+            _match_what_is_left(reference_notes, transcription_notes, indexes_by_pitch, onset_tolerance, reference_index_of)
+        return reference_index_of
 
     if offset_ratio is None:
         fixed_tolerance = offset_tolerance or 0
@@ -212,6 +217,59 @@ def _first_free_matches(
     return reference_index_of
 
 
+def _in_onset_order(notes: list) -> bool:
+    """
+    Whether the notes of each pitch are in the order of their onsets.
+    """
+    last_onset: dict = dict()
+    for note in notes:
+        if note.onset < last_onset.get(note.pitch, note.onset):
+            return False
+        last_onset[note.pitch] = note.onset
+    return True
+
+
+def _match_what_is_left(
+    reference_notes: list,
+    transcription_notes: list,
+    indexes_by_pitch: dict,
+    onset_tolerance: float,
+    reference_index_of: dict
+):
+    """
+    Complete the matches of _first_free_matches so that no more notes could be matched, as mir_eval counts.
+
+    Taking the first free note is enough when the notes are in the order of their onsets, as the notes of a
+    Music whose onsets are the ones of its score, and of any MIDI file. In another order a note can take
+    the only reference note a later one could have, and be left with one fewer match than there could be.
+    Only then is something changed: the notes which were left out get a match by moving the others.
+
+    :param reference_index_of: the matches so far, which are completed in place
+    """
+    left_out = [
+        index for index, note in enumerate(transcription_notes)
+        if index not in reference_index_of and any(
+            times_match(reference_notes[reference_index].onset, note.onset, onset_tolerance)
+            for reference_index in indexes_by_pitch.get(note.pitch, ())
+        )
+    ]
+    if len(left_out) == 0:
+        return
+
+    # Everything the transcription notes of those pitches could be matched with
+    pitches = {transcription_notes[index].pitch for index in left_out}
+    candidates = {
+        index: [
+            reference_index for reference_index in indexes_by_pitch.get(note.pitch, ())
+            if times_match(reference_notes[reference_index].onset, note.onset, onset_tolerance)
+        ]
+        for index, note in enumerate(transcription_notes) if note.pitch in pitches
+    }
+    transcription_index_of = {reference_index: index for index, reference_index in reference_index_of.items()}
+    for index in left_out:
+        _find_a_match(index, candidates, reference_index_of, transcription_index_of)
+
+
 def _maximum_matching(candidates: list) -> dict:
     """
     Find the largest set of pairs in which nothing is used twice (a maximum bipartite matching).
@@ -223,32 +281,46 @@ def _maximum_matching(candidates: list) -> dict:
     left_of_right: dict = dict()
 
     for start in range(len(candidates)):
-        # Look for a free item on the right, breadth first. A taken one can be reached too:
-        # the search goes on from the item which holds it, which then has to find another.
-        reached_from: dict = dict()
-        queue = deque([start])
-        free_right = None
-        while queue and free_right is None:
-            left = queue.popleft()
-            for right in candidates[left]:
-                if right in reached_from:
-                    continue
-                reached_from[right] = left
-                if right not in left_of_right:
-                    free_right = right
-                    break
-                queue.append(left_of_right[right])
-
-        # Walk back to the start, giving each item the one it was reached through
-        right = free_right
-        while right is not None:
-            left = reached_from[right]
-            previous_right = right_of_left.get(left)
-            right_of_left[left] = right
-            left_of_right[right] = left
-            right = previous_right
+        _find_a_match(start, candidates, right_of_left, left_of_right)
 
     return right_of_left
+
+
+def _find_a_match(start, candidates, right_of_left: dict, left_of_right: dict) -> bool:
+    """
+    Give an item of the left a pair, moving the pairs of other items when that is what it takes.
+
+    :param candidates: for each item of the left, the items of the right it can be paired with
+    :param right_of_left: the pairs so far, which are changed in place
+    :param left_of_right: the same pairs, the other way around
+    :return: whether the item got a pair
+    """
+    # Look for a free item on the right, breadth first. A taken one can be reached too:
+    # the search goes on from the item which holds it, which then has to find another.
+    reached_from: dict = dict()
+    queue = deque([start])
+    free_right = None
+    while queue and free_right is None:
+        left = queue.popleft()
+        for right in candidates[left]:
+            if right in reached_from:
+                continue
+            reached_from[right] = left
+            if right not in left_of_right:
+                free_right = right
+                break
+            queue.append(left_of_right[right])
+
+    # Walk back to the start, giving each item the one it was reached through
+    right = free_right
+    while right is not None:
+        left = reached_from[right]
+        previous_right = right_of_left.get(left)
+        right_of_left[left] = right
+        left_of_right[right] = left
+        right = previous_right
+
+    return free_right is not None
 
 
 def write_note_decisions(

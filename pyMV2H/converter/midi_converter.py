@@ -67,7 +67,7 @@ class MidiConverter(BaseConverter):
                     time_signature = TimeSignature(event.numerator, event.denominator)
             elif event.type == 'key_signature':
                 # One key for each time: the tracks of a file usually repeat the key signature
-                time = round(seconds * 1_000)
+                time = seconds * 1_000
                 keys[time] = Key(key_tonic(event.key), not event.key.endswith('m'), time)
 
         return MidiMeta(tempo, time_signature or TimeSignature(4, 4), list(keys.values()), seconds)

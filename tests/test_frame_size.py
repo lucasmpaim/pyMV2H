@@ -77,12 +77,20 @@ class FrameSizeTestCase(TestCase):
 class TestQuantized(FrameSizeTestCase):
 
     def test_a_midi_file_moves_some_notes_off_their_frames(self):
-        # The problem this is for
+        # The problem this is for: a tick of 1.0417 ms cannot hold a time every 32 ms
         notes = Music.from_file(self.midi_of(grid_notes())).notes
         off_the_grid = [note for note in notes if note.onset % FRAME or note.score_offset % FRAME]
-        self.assertGreater(len(off_the_grid), 0)
-        self.assertLess(len(off_the_grid), len(notes) / 4)
+        self.assertGreater(len(off_the_grid), len(notes) / 2)
         for note in notes:
+            # Half a tick away from its frame at most
+            self.assertLess(abs(note.onset - FRAME * round(note.onset / FRAME)), 0.53)
+
+        # And once rounded to milliseconds, one millisecond away for some
+        rounded = Music.from_file(self.midi_of(grid_notes()), round_times=True).notes
+        off_the_grid = [note for note in rounded if note.onset % FRAME or note.score_offset % FRAME]
+        self.assertGreater(len(off_the_grid), 0)
+        self.assertLess(len(off_the_grid), len(rounded) / 4)
+        for note in rounded:
             self.assertIn(note.onset % FRAME, (0, 1, FRAME - 1))
 
     def test_quantized_puts_every_note_back_on_its_frame(self):
@@ -160,7 +168,11 @@ class TestTranscriptionFrameSize(FrameSizeTestCase):
 
     def test_the_reference_file_holds_its_times(self):
         # 500 ticks per beat at 120 BPM: a tick is a millisecond
-        self.assertEqual(Music.from_file(self.reference_midi).notes, Music([], [], self.reference, []).notes)
+        expected = Music([], [], self.reference, []).notes
+        self.assertEqual(Music.from_file(self.reference_midi, round_times=True).notes, expected)
+        for note, expected_note in zip(Music.from_file(self.reference_midi).notes, expected):
+            self.assertAlmostEqual(note.onset, expected_note.onset, places=9)
+            self.assertAlmostEqual(note.score_offset, expected_note.score_offset, places=9)
 
     def test_without_it_the_file_changes_the_score(self):
         from_file = pyMV2H.note_f1(self.reference_midi, self.transcription_midi, offset_ratio=0.2)

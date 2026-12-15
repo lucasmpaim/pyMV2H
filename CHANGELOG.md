@@ -1,14 +1,21 @@
 
 ## Unreleased
 
-Two differences between the F1 score of the notes and the one of mir_eval for the same MIDI files, found on real recordings (35 of 165 comparisons had another number of right notes):
+Which notes are right is now decided exactly as [mir_eval](https://github.com/mir-evaluation/mir_eval) decides it, everywhere in the library. On real recordings (5 models, 33 pieces), 35 of 165 comparisons had another number of right notes than mir_eval with pretty_midi; they are now all equal, for the F1 with and without the offsets and for the Multi-pitch score of MV2H. mir_eval is the reference for the notes: where the original MV2H does something else, it is the original which is not followed.
 
-* `pyMV2H.note_f1` and `pyMV2H f1` read a MIDI file with the exact times of its notes, as pretty_midi does. The times were rounded to whole milliseconds, as MV2H does, so a note 50.4 ms after its reference (wrong for mir_eval) became right, 50 ms after it;
-  * `pyMV2H.compare`, `Music.from_file` and `Music.from_midi` still round, and the scores of MV2H do not change. They take `round_times=False` to keep the exact times;
-* Two times are compared as mir_eval compares them: in seconds, with the difference rounded to a tenth of a millisecond. Nothing changes for whole milliseconds, but two notes 50.02 ms apart are within 50 ms, as in mir_eval;
-* The exact times keep the seconds they were computed from, because mir_eval's answer for a note which is off by exactly its tolerance depends on the last bit of those seconds.
+### Changes in the scores
 
-With both, the F1, precision and recall are the ones of mir_eval for those 165 comparisons, with and without the offsets.
+* A MIDI file is read with the exact times of its notes, tatums and keys, as pretty_midi reads it. The times were rounded to whole milliseconds, as the text files of the original MV2H have them, so a note 50.4 ms after its reference (wrong for mir_eval) was 50 ms after it, and right. This is for `pyMV2H.compare`, `pyMV2H.note_f1`, the command line, `Music.from_file` and `Music.from_midi`;
+  * On those recordings the Multi-pitch score changed for 35 comparisons, and with it the Voice score (by 0.066 at most); the note value score, which is a ratio of durations, moves by up to 0.019, and MV2H by up to 0.0085;
+  * `round_times=True` (`Music.from_file`, `Music.from_midi`, `MidiConverter.to_music`) gives the rounded times back;
+  * A converted text file still has whole milliseconds: it is the format of the original. Its scores can be a little different from the ones of the MIDI file it came from;
+* Two times are compared as mir_eval compares them: in seconds, with the difference rounded to a tenth of a millisecond. Nothing changes for whole milliseconds, but two notes 50.02 ms apart are within 50 ms;
+* The exact times keep the seconds they were computed from (`pyMV2H.utils.types.TimeFromSeconds`), because mir_eval's answer for a note which is off by exactly its tolerance depends on the last bit of those seconds;
+* As many notes as possible are matched also when only the onsets are compared, as in mir_eval. Giving each note the first free one, as the original does, is the same when the notes are in the order of their onsets, as in any MIDI file; in another order it could leave out a note which had a match.
+
+### Tests
+
+* MIDI files at five resolutions against mir_eval on the seconds pretty_midi gives for them; the notes which are off by exactly their tolerance on the ticks of a file; notes in any order; and the comparison of two times on its own.
 
 ## 2.4 - Back on the grid
 

@@ -17,6 +17,7 @@ import pytest
 
 import pyMV2H
 from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
+from pyMV2H.utils.matches import _first_free_matches, match_notes
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.types import Note, TimeFromSeconds
 
@@ -95,6 +96,14 @@ def random_piece(generator: random.Random) -> tuple:
         transcription.append(Note(note.pitch, onset, onset, offset, 0))
 
     return Music([], [], reference, []).notes, Music([], [], transcription, []).notes
+
+
+def _first_free_only(reference: list, transcription: list) -> dict:
+    """The matches when each transcription note just takes the first free reference note."""
+    indexes_by_pitch: dict = dict()
+    for index, note in enumerate(reference):
+        indexes_by_pitch.setdefault(note.pitch, []).append(index)
+    return _first_free_matches(reference, transcription, indexes_by_pitch, 50)
 
 
 class TestMirEvalParity(TestCase):
@@ -278,7 +287,10 @@ class TestMirEvalParity(TestCase):
                     for name, ours, theirs in zip(('f1', 'precision', 'recall'), score, (f1, precision, recall)):
                         self.assertAlmostEqual(ours, theirs, places=12, msg=name)
 
-                rounded = pyMV2H.note_f1(Music.from_file(reference_midi), Music.from_file(transcription_midi), **options)
+                rounded = pyMV2H.note_f1(
+                    Music.from_file(reference_midi, round_times=True),
+                    Music.from_file(transcription_midi, round_times=True), **options
+                )
                 changed_by_rounding += abs(rounded.f1 - f1) > 1e-12
 
         # With the times rounded to milliseconds, some of these scores are not the ones of mir_eval
@@ -314,6 +326,27 @@ class TestMirEvalParity(TestCase):
 
         # mir_eval takes some of them and not others
         self.assertEqual(answers, {0., 1.})
+
+    def test_notes_in_any_order(self):
+        # mir_eval does not care for the order of the notes. Taking the first free note does, so when the
+        # notes are not in the order of their onsets the matching has to be completed.
+        generator = random.Random(3)
+        completed = 0
+        for piece in range(300):
+            reference, transcription = random_piece(generator)
+            reference, transcription = list(reference), list(transcription)
+            generator.shuffle(reference)
+            generator.shuffle(transcription)
+            for tolerances in TOLERANCES[:3]:
+                with self.subTest(piece=piece, tolerances=tolerances):
+                    self.assert_same_score(reference, transcription, *tolerances)
+
+            in_order = multi_pitch_accuracy(sorted(reference), sorted(transcription))
+            self.assertAlmostEqual(multi_pitch_accuracy(reference, transcription), in_order, places=12)
+            completed += len(_first_free_only(reference, transcription)) < len(match_notes(reference, transcription)[0])
+
+        # Some of these pieces did need it
+        self.assertGreater(completed, 0)
 
     def test_mv2h_multi_pitch_is_the_onset_only_f1(self):
         from pyMV2H.metrics.mv2h import mv2h

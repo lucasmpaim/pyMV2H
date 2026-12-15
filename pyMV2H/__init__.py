@@ -41,16 +41,14 @@ def __dir__():
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-def _as_music(piece, frame_size=None, round_times=True):
+def _as_music(piece, frame_size=None):
     """
     The Music of a piece given as a Music, or as the path of a MIDI file or of a converted text file,
     with its notes on the frames of the model which wrote them when the size of a frame is given.
-
-    :param round_times: for a MIDI file, round the times of its notes to whole milliseconds
     """
     from .utils.music import Music
 
-    music = piece if isinstance(piece, Music) else Music.from_file(piece, round_times)
+    music = piece if isinstance(piece, Music) else Music.from_file(piece)
     return music if frame_size is None else music.quantized(frame_size)
 
 
@@ -85,9 +83,8 @@ def note_f1(
     A transcribed note is right when the reference has a note of the same pitch which starts within
     onset_tolerance of it and, when offset_tolerance or offset_ratio is given, also ends close enough to it.
 
-    The score is the one of mir_eval (mir_eval.transcription.precision_recall_f1_overlap) for the same notes.
-    A MIDI file is read with the exact times of its notes, as pretty_midi reads it, and not with the times
-    rounded to milliseconds that compare() and Music.from_file() use: give a Music to choose.
+    The score is the one of mir_eval (mir_eval.transcription.precision_recall_f1_overlap) for the same notes,
+    and for the same MIDI files read with pretty_midi. It is the multi-pitch score of compare().
 
     :param reference: the reference, as the path of a MIDI file or of a converted text file, or a Music
     :param transcription: the transcription, in any of the same forms
@@ -105,11 +102,7 @@ def note_f1(
     from .metrics.multi_pitch import multi_pitch_accuracy
     from .utils.types import F1Score
 
-    # The exact times of a MIDI file, as mir_eval gets them from pretty_midi: not rounded to milliseconds
-    reference_notes = _as_music(reference, round_times=False).notes
-    transcription_notes = _as_music(transcription, transcription_frame_size, round_times=False).notes
-
     return F1Score(*multi_pitch_accuracy(
-        reference_notes, transcription_notes, return_f1_detail=True,
+        _as_music(reference).notes, _as_music(transcription, transcription_frame_size).notes, return_f1_detail=True,
         onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance, offset_ratio=offset_ratio
     ))

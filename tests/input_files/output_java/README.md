@@ -22,6 +22,10 @@ java -cp bin mv2h.Main -g reference.txt -t transcription.txt
 
 The generated cases were computed with the commit 9af5e6e of that repository.
 
+These files pin the scores mir_eval does not have (voice, meter, note value, harmony). For which notes match,
+mir_eval is the reference of pyMV2H, and not this tool: the cases here are text files with whole milliseconds
+and notes in the order of their onsets, where both decide the same.
+
 One known difference is left out of these files. When the onset of a note is not its onset in the score, the
 Java tool can miss matches between notes (it stops its search early, assuming the notes are ordered by onset),
 which lowers its multi-pitch score. pyMV2H finds them, and its multi-pitch score is checked against mir_eval.

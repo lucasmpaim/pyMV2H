@@ -224,6 +224,41 @@ class TestBoundaries(TestCase):
         self.assert_matches(True, long, short, offset_ratio=0.2)
 
 
+class TestAsManyMatchesAsPossible(TestCase):
+    """Only with the onsets too, no note is left out which could have been matched."""
+
+    def test_notes_which_are_not_in_the_order_of_their_onsets(self):
+        # The first transcription note fits both reference notes, and the second one only the first of
+        # them. Taking the first free note gives that one to the first transcription note.
+        reference = [note(60, 40, 500), note(60, 0, 500)]
+        transcription = [note(60, 20, 500), note(60, 60, 500)]
+        matches, missed, extra = match_notes(reference, transcription)
+        self.assertEqual(matches, [(transcription[0], reference[1]), (transcription[1], reference[0])])
+        self.assertEqual((missed, extra), ([], []))
+        self.assertEqual(multi_pitch_accuracy(reference, transcription), 1.)
+
+    def test_notes_whose_onset_is_not_their_onset_in_the_score(self):
+        # A Music orders its notes by their onset in the score, which here is not the order of the onsets
+        reference = [Note(60, 40, 0, 500, 0), Note(60, 0, 100, 500, 0)]
+        transcription = [Note(60, 20, 0, 500, 0), Note(60, 60, 100, 500, 0)]
+        self.assertEqual(multi_pitch_accuracy(reference, transcription), 1.)
+
+    def test_notes_in_order_keep_the_first_free_note(self):
+        # Two matchings have two pairs here; the one of the original MV2H is kept
+        reference = [note(60, 0, 500), note(60, 40, 500)]
+        transcription = [note(60, 10, 500), note(60, 30, 500)]
+        matches, _, _ = match_notes(reference, transcription)
+        self.assertEqual(matches, [(transcription[0], reference[0]), (transcription[1], reference[1])])
+
+    def test_a_note_which_cannot_be_matched_stays_out(self):
+        reference = [note(60, 40, 500), note(60, 0, 500)]
+        transcription = [note(60, 20, 500), note(60, 60, 500), note(60, 70, 500), note(62, 0, 500)]
+        matches, missed, extra = match_notes(reference, transcription)
+        self.assertEqual(len(matches), 2)
+        self.assertEqual(missed, [])
+        self.assertEqual(len(extra), 2)
+
+
 class TestCounts(TestCase):
 
     def test_precision_and_recall(self):
