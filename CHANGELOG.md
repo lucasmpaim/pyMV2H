@@ -1,6 +1,13 @@
 
 ## Unreleased
 
+* `multi_pitch_accuracy` (the F1 score of the notes) has two new parameters, in milliseconds:
+  * `offset_tolerance`: a note is only right if it also ends within this time of the reference note. By default the end of the notes is not compared, as before;
+  * `onset_tolerance`: the tolerance of the start of the notes, 50 by default;
+  * `mv2h()` and the command line do not use them: the MV2H scores are the same;
+* Fix `multi_pitch_accuracy` when the transcription has two equal notes (same pitch, times and voice): only one of them was counted as right, and the other one as a false positive and a false negative;
+* The documentation of `multi_pitch_accuracy` had its two lists of notes swapped: the reference is the first one;
+* New `pyMV2H.utils.matches.match_notes`, which returns the matched notes and the notes without a match;
 * `pretty_midi` is no longer a dependency, and `numpy` goes with it: the MIDI converter reads the notes with `mido`, which was already used for everything else. Only `mido` and `tqdm` are installed with pyMV2H now;
   * The converted files are the same. The only difference is for MIDI files with tempo changes outside of the first track (not valid, but they exist): the notes now follow those tempo changes, as the tatums and the keys already did.
 

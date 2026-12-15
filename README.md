@@ -127,6 +127,32 @@ from pyMV2H.utils.types import Note, Key
 music = Music(tatums=[], keys=[Key(0, True)], notes=[Note(60, 0, 0, 500, 0)], hierarchy=[])
 ```
 
+### The F1 score of the notes
+
+`multi_pitch_accuracy` is the F1 score of the notes, the Multi-pitch score of MV2H: a transcribed note is right
+when the reference has a note of the same pitch which starts within 50 ms of it.
+
+```python
+from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
+
+f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes)
+f1, precision, recall = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, return_f1_detail=True)
+```
+
+The reference comes first. By default the end of the notes is not compared (in MV2H the note value score does
+that). To also require that a note ends within some time of the reference note, give an `offset_tolerance`;
+the tolerance of the onset can be changed too. Both are in milliseconds:
+
+```python
+# Right pitch, start within 50 ms and end within 50 ms
+f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, offset_tolerance=50)
+
+# Stricter start, looser end
+f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, onset_tolerance=30, offset_tolerance=100)
+```
+
+These parameters only change this function: `mv2h()` and the command line always use the definition of MV2H.
+
 ### Which notes are right and which are wrong
 
 `multi_pitch_accuracy` can write its decision for each note in a csv file, to plot which notes a model gets right (`tp`), misses (`fn`) or invents (`fp`):
