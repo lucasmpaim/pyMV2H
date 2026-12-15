@@ -1,5 +1,5 @@
 
-## Unreleased
+## 2.4 - Back on the grid
 
 * The notes of a transcription can be put back on the frames of the model which wrote them. A MIDI file counts in ticks, and at 480 ticks per beat a frame of 32 ms is 30.72 ticks: each time is stored at the nearest tick and some are read back one millisecond off, which changes the "onset + offset" F1 of the notes which are off by exactly their tolerance:
   * New `transcription_frame_size` parameter of `pyMV2H.compare` and `pyMV2H.note_f1`, and `--transcription-frame-size` option of `pyMV2H compare_files` and `pyMV2H f1`: the time between two frames of the model, in milliseconds;
