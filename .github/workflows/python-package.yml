@@ -23,17 +23,14 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        python -m pip install flake8
-        # The package with what its tests need, mir_eval included
-        python -m pip install -e '.[test]'
+        # The package with what its tests and checks need
+        python -m pip install -e '.[test,lint]'
     - name: Lint with flake8
-      run: |
-        # stop the build if there are Python syntax errors or undefined names
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-        # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      run: flake8 . --count --show-source --statistics
+    - name: Check the types with mypy
+      run: mypy
     - name: Test with pytest
       run: |
         # The comparison with mir_eval is skipped when it is missing: here it must run
         python -c "import mir_eval"
-        pytest
+        pytest --cov=pyMV2H --cov-report=term-missing --cov-fail-under=95

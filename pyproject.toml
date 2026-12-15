@@ -12,11 +12,27 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Lucas Mrowskovsky Paim", email = "lucas.mrowskovsky@pucpr.edu.br" }]
 keywords = ["mv2h", "music", "transcription", "evaluation", "metric", "midi"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
 dependencies = ["mido"]
 
 [project.optional-dependencies]
 # mir_eval is the reference the F1 score of the notes is checked against
-test = ["coverage", "pytest", "pytest-cov", "mir_eval"]
+test = ["pytest", "pytest-cov", "mir_eval"]
+# What the CI checks the code with, besides the tests
+lint = ["flake8", "mypy"]
 
 [project.urls]
 Homepage = "https://github.com/lucasmpaim/pyMV2H"
@@ -31,3 +47,20 @@ include = ["pyMV2H*"]
 [tool.setuptools.dynamic]
 # Read from the source without importing the package
 version = { attr = "pyMV2H.__version__" }
+
+[tool.setuptools.package-data]
+pyMV2H = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.report]
+exclude_also = ["@abc.abstractmethod"]
+
+[tool.mypy]
+packages = ["pyMV2H"]
+
+[[tool.mypy.overrides]]
+# mido has no type hints
+module = "mido.*"
+ignore_missing_imports = true
