@@ -31,7 +31,7 @@ pip install pyMV2H
 
 Python 3.10 or newer is required. The only dependency is [mido](https://github.com/mido/mido), to read MIDI files.
 
-> Coming from an older version? The python API changed in 2.0 and in 3.0: see the "Breaking changes" of the
+> Coming from an older version? The python API changed in 2.0 and in 2.2: see the "Breaking changes" of the
 > [changelog](CHANGELOG.md).
 
 # Usage
@@ -205,7 +205,7 @@ A note of the transcription is compared with the notes of the reference which so
 model for a recording and the reference of that recording have.
 
 pyMV2H does not align a transcription which is on another clock (a score against a performance, for example).
-Up to version 2.1 it had the `-a` option of the original MV2H for that, which was removed in 3.0: it tries every
+Up to version 2.1 it had the `-a` option of the original MV2H for that, which was removed in 2.2: it tries every
 possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner
 instead, such as [Parangonar](https://github.com/sildater/parangonar). Align the files first, then compare them.
 

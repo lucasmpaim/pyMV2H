@@ -1,5 +1,5 @@
 
-## Unreleased
+## 2.2 - Double checked
 
 This version removes the alignment and renames part of the python API (see "Breaking changes").
 
