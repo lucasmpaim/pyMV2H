@@ -1,6 +1,14 @@
 
 ## Unreleased
 
+* MIDI files can be compared directly, without converting them to a file first:
+  * New `pyMV2H.compare(reference, transcription, align=False, weights=None)`, which takes each piece as a MIDI file, a converted text file or a `Music`;
+  * `pyMV2H compare_files` takes MIDI files for `-g` and `-t`;
+  * `Music.from_file` reads MIDI files too, and there is a new `Music.from_midi`;
+  * The converted text file is now optional: it is still the fastest to read when the same piece is compared many times;
+* MIDI converter, to give what the original MV2H gives:
+  * A 1/1 time signature at the start of a file (MuseScore writes it for a score without time signature) is taken as 4/4. It was converted as a bar of a single beat, which made the meter score of such a file much lower;
+  * Times which end in half a millisecond are rounded up;
 * `multi_pitch_accuracy` (the F1 score of the notes) has two new parameters, in milliseconds:
   * `offset_tolerance`: a note is only right if it also ends within this time of the reference note. By default the end of the notes is not compared, as before;
   * `onset_tolerance`: the tolerance of the start of the notes, 50 by default;

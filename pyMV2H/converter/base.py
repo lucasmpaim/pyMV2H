@@ -19,7 +19,7 @@ class BaseConverter(abc.ABC):
     Writes a piece of music in the MV2H text format. A subclass reads it from some other format.
     """
 
-    def __init__(self, file, output):
+    def __init__(self, file, output=None):
         if not os.path.exists(file):
             raise FileNotFoundError(file)
         self.file = file
@@ -45,7 +45,26 @@ class BaseConverter(abc.ABC):
     def get_key_signature(self) -> list:
         pass
 
+    def to_music(self):
+        """
+        Create the Music of the file directly, without writing it.
+        It is the same Music that Music.from_file reads from the file convert_file writes.
+        """
+        from pyMV2H.utils.music import Music
+        from pyMV2H.utils.types import Note, Tatum
+
+        hierarchy = self.get_hierarchy()
+        return Music(
+            # The times are rounded as they are when they are written
+            tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
+            keys=self.get_key_signature(),
+            notes=[Note(*[round_half_up(value) for value in note]) for note in self.get_notes()],
+            hierarchy=[hierarchy._replace(time=round_half_up(hierarchy.time))],
+        )
+
     def convert_file(self):
+        if self.output is None:
+            raise ValueError('No output file was given to the converter')
         hierarchy = self.get_hierarchy()
 
         with open(self.output, 'w') as output:

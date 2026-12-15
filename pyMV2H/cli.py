@@ -44,7 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest='command', metavar='<command>', required=True)
 
     converter = commands.add_parser(
-        'midi_converter', help='convert a MIDI file to the text format which compare_files reads'
+        'midi_converter', help='convert a MIDI file to a text file, which compare_files reads faster'
     )
     converter.add_argument('-i', dest='input', metavar='<midi_file>', required=True, help='the MIDI file')
     converter.add_argument('-o', '--output', metavar='<output_file>', required=True, help='the output file')
@@ -52,9 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     compare = commands.add_parser('compare_files', help='score a transcription against its reference')
     compare.add_argument('-g', dest='reference', metavar='<reference_file>', required=True,
-                         help='the reference file')
+                         help='the reference: a MIDI file or a converted text file')
     compare.add_argument('-t', dest='transcription', metavar='<transcription_file>', required=True,
-                         help='the transcription file')
+                         help='the transcription: a MIDI file or a converted text file')
     compare.add_argument('-a', dest='align', action='store_true', help='align both files')
     compare.add_argument('-p', dest='penalty', metavar='<penalty>', type=float, default=1.0,
                          help='the DTW insertion and deletion penalty (default: %(default)s)')

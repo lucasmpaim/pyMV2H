@@ -50,9 +50,17 @@ class Music:
     @classmethod
     def from_file(cls, file_name):
         """
-        Read a file in the MV2H text format, as written by the converters.
-        Lines which are not a Note, a Tatum, a Key or a Hierarchy are ignored.
+        Read a file in the MV2H text format, as written by the converters, or a MIDI file.
+        In a text file, the lines which are not a Note, a Tatum, a Key or a Hierarchy are ignored.
+
+        A MIDI file is converted each time it is read. To compare the same file many times it is faster
+        to convert it once (`pyMV2H midi_converter`, or MidiConverter.convert_file) and read the text file.
         """
+        with open(file_name, 'rb') as file:
+            # Every MIDI file starts with these four bytes
+            if file.read(4) == b'MThd':
+                return cls.from_midi(file_name)
+
         tatums, keys, notes, hierarchies = list(), list(), list(), list()
 
         with open(file_name, 'r') as file:
@@ -75,6 +83,18 @@ class Music:
                     hierarchies.append(cls._parse_hierarchy(values))
 
         music = cls(tatums, keys, notes, hierarchies)
+        music.file_name = file_name
+        return music
+
+    @classmethod
+    def from_midi(cls, file_name):
+        """
+        Convert a MIDI file, without writing the converted file.
+        """
+        # Imported here: reading MIDI is not needed for the text files
+        from pyMV2H.converter.midi_converter import MidiConverter
+
+        music = MidiConverter(file=file_name).to_music()
         music.file_name = file_name
         return music
 

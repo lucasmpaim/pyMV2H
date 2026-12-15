@@ -34,10 +34,7 @@ Python 3.10 or newer is required.
 ## Using by shell
 
 ```shell
-# Convert a MIDI file to the text format which is compared
-pyMV2H midi_converter -i <midi_file> -o <output_file>
-
-# Compare a transcription with its reference
+# Compare a transcription with its reference, straight from the MIDI files
 pyMV2H compare_files -g <reference_file> -t <transcription_file> [-a] [-p <penalty>]
 
 pyMV2H --help
@@ -48,65 +45,52 @@ Options of `compare_files`:
 
 | option | meaning |
 |---|---|
-| `-g <reference_file>` | The reference (ground truth) file |
-| `-t <transcription_file>` | The transcription file |
+| `-g <reference_file>` | The reference (ground truth): a MIDI file, or a converted text file |
+| `-t <transcription_file>` | The transcription: a MIDI file, or a converted text file |
 | `-a` | Align both files first, for a transcription which is not on the clock of the reference |
 | `-p <penalty>` | The DTW insertion and deletion penalty of the alignment (default: 1.0) |
 
-Example, from two MIDI files to the scores:
+Example:
+
+```shell
+pyMV2H compare_files -g reference.mid -t transcription.mid
+```
+
+```
+Multi-pitch:    0.9018036072144288
+Voice:          0.9824723247232473
+Meter:          1.0
+Value:          0.9958240867842421
+Harmony:        1.0
+MV2H:           0.9760200037443838
+WEIGHTS:        MV2HWeights(multi_pitch=1.0, voice=1.0, metrical=1.0, note_value=1.0, harmonic=1.0)
+```
+
+A MIDI file is converted each time it is compared. To compare the same file many times (a reference against
+many transcriptions, for example), convert it once to a text file and compare that one, which is read faster:
 
 ```shell
 pyMV2H midi_converter -i reference.mid -o reference.txt
-pyMV2H midi_converter -i transcription.mid -o transcription.txt
-pyMV2H compare_files -g reference.txt -t transcription.txt -a
-```
-
-```
-Multi-pitch:    0.9130260521042083
-Voice:          0.9826958105646629
-Meter:          0.9505494505494505
-Value:          0.9936389915476848
-Harmony:        1.0
-MV2H:           0.9679820609532012
-WEIGHTS:        MV2HWeights(multi_pitch=1.0, voice=1.0, metrical=1.0, note_value=1.0, harmonic=1.0)
+pyMV2H compare_files -g reference.txt -t transcription.mid
 ```
 
 ## Using by python code
 
-Convert midi files:
-
 ```python
-from pyMV2H.converter.midi_converter import MidiConverter as Converter
-reference_midi_file = '<midi dir>'
-reference_file = '<reference txt output>'
+import pyMV2H
 
-converter = Converter(file=reference_midi_file, output=reference_file)
-converter.convert_file()
-```
-
-Compare files:
-
-```python
-from pyMV2H.utils.music import Music
-from pyMV2H.metrics.mv2h import mv2h
-
-reference_file = Music.from_file('<reference_file_dir>')
-transcription_file = Music.from_file('<transcription_file_dir>')
-
-result = mv2h(reference_file, transcription_file)
+result = pyMV2H.compare('reference.mid', 'transcription.mid')
 print(result)       # every score, as the shell prints
 print(result.mv2h)  # only the average
 ```
 
 The result has each score as a property: `multi_pitch`, `voice`, `meter`, `note_value`, `harmony` and `mv2h`.
 
-For a transcription which is not on the clock of the reference (another tempo, or a performance), align it first:
+`compare` takes each piece as a MIDI file, as a converted text file or as a `Music`. For a transcription which
+is not on the clock of the reference (another tempo, or a performance), ask it to align them first:
 
 ```python
-from pyMV2H.utils.align_files import align_files
-
-aligned_transcription, result = align_files(reference_file, transcription_file)
-print(result.mv2h)
+result = pyMV2H.compare('reference.mid', 'transcription.mid', align=True)
 ```
 
 To give a different weight to each score in the average:
@@ -114,7 +98,38 @@ To give a different weight to each score in the average:
 ```python
 from pyMV2H.utils.types import MV2HWeights
 
-result = mv2h(reference_file, transcription_file, MV2HWeights(multi_pitch=2., harmonic=0.))
+result = pyMV2H.compare('reference.mid', 'transcription.mid', weights=MV2HWeights(multi_pitch=2., harmonic=0.))
+```
+
+### Reading a piece once
+
+A `Music` is a piece which was already read. When the same piece is compared many times, read it once:
+
+```python
+from pyMV2H.utils.music import Music
+
+reference = Music.from_file('reference.mid')  # a MIDI file or a converted text file
+for transcription_file in transcription_files:
+    print(pyMV2H.compare(reference, transcription_file).mv2h)
+```
+
+To keep the converted piece between runs, write it to a text file, which is read faster than the MIDI file:
+
+```python
+from pyMV2H.converter.midi_converter import MidiConverter
+
+MidiConverter(file='reference.mid', output='reference.txt').convert_file()
+reference = Music.from_file('reference.txt')
+```
+
+The functions behind `compare` can also be called with two `Music`:
+
+```python
+from pyMV2H.metrics.mv2h import mv2h
+from pyMV2H.utils.align_files import align_files
+
+result = mv2h(reference, transcription)
+aligned_transcription, result = align_files(reference, transcription)
 ```
 
 A `Music` can also be created from values, without a file:
@@ -134,9 +149,13 @@ when the reference has a note of the same pitch which starts within 50 ms of it.
 
 ```python
 from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
+from pyMV2H.utils.music import Music
 
-f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes)
-f1, precision, recall = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, return_f1_detail=True)
+reference = Music.from_file('reference.mid')
+transcription = Music.from_file('transcription.mid')
+
+f1 = multi_pitch_accuracy(reference.notes, transcription.notes)
+f1, precision, recall = multi_pitch_accuracy(reference.notes, transcription.notes, return_f1_detail=True)
 ```
 
 The reference comes first. By default the end of the notes is not compared (in MV2H the note value score does
@@ -145,13 +164,13 @@ the tolerance of the onset can be changed too. Both are in milliseconds:
 
 ```python
 # Right pitch, start within 50 ms and end within 50 ms
-f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, offset_tolerance=50)
+f1 = multi_pitch_accuracy(reference.notes, transcription.notes, offset_tolerance=50)
 
 # Stricter start, looser end
-f1 = multi_pitch_accuracy(reference_file.notes, transcription_file.notes, onset_tolerance=30, offset_tolerance=100)
+f1 = multi_pitch_accuracy(reference.notes, transcription.notes, onset_tolerance=30, offset_tolerance=100)
 ```
 
-These parameters only change this function: `mv2h()` and the command line always use the definition of MV2H.
+These parameters only change this function: `compare`, `mv2h` and the command line always use the definition of MV2H.
 
 ### Which notes are right and which are wrong
 
@@ -161,8 +180,8 @@ These parameters only change this function: `mv2h()` and the command line always
 from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
 
 multi_pitch_accuracy(
-    reference_file.notes,
-    transcription_file.notes,
+    reference.notes,
+    transcription.notes,
     details_line_prefix='my-piece',
     export_details_in_file='details.csv',
 )
@@ -172,7 +191,7 @@ Each call adds one line for each note to the file: `prefix,pitch,onset,offset,tp
 
 ## The text format
 
-The files which are compared have one item in each line, with the times in milliseconds:
+The text files, which a MIDI file is converted to, have one item in each line, with the times in milliseconds:
 
 ```
 Note <pitch> <onset> <score onset> <score offset> <voice>
