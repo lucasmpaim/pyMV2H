@@ -53,3 +53,12 @@ class MV2HWeights(NamedTuple):
     metrical: float = 1.
     note_value: float = 1.
     harmonic: float = 1.
+
+
+class F1Score(NamedTuple):
+    """The F1 score of the notes, with the precision and the recall it is made of."""
+    f1: float
+    #: The share of the transcribed notes which are right
+    precision: float
+    #: The share of the reference notes which were transcribed
+    recall: float
