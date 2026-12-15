@@ -1,0 +1,66 @@
+# Builds the package and publishes it to PyPI when a GitHub release is published.
+#
+# It uses PyPI trusted publishing, so there is no token to store: PyPI must be told once to trust this
+# workflow. On https://pypi.org/manage/project/pyMV2H/settings/publishing/ add a GitHub publisher with
+#   owner: lucasmpaim   repository: pyMV2H   workflow: publish.yml   environment: pypi
+#
+# It can also be started by hand from the Actions tab, to publish the version of the chosen branch or tag.
+
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+    - name: Check that the release tag is the version of the package
+      if: github.event_name == 'release'
+      env:
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        version=$(python -c "import pyMV2H; print(pyMV2H.__version__)")
+        if [ "$TAG" != "$version" ] && [ "$TAG" != "v$version" ]; then
+          echo "::error::The release tag is $TAG but pyMV2H/__init__.py says $version"
+          exit 1
+        fi
+    - name: Build the sdist and the wheel
+      run: |
+        python -m pip install --upgrade build twine
+        python -m build
+        python -m twine check --strict dist/*
+    - name: Test the wheel
+      run: |
+        python -m pip install pytest dist/*.whl
+        # From another folder, so that the installed package is the one tested and not the checkout
+        mkdir wheel-test && cp -r tests wheel-test/ && cd wheel-test
+        pytest
+    - uses: actions/upload-artifact@v7
+      with:
+        name: dist
+        path: dist/
+        if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pyMV2H/
+    permissions:
+      # Lets PyPI check that the upload comes from this workflow (trusted publishing)
+      id-token: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: dist
+        path: dist/
+    - uses: pypa/gh-action-pypi-publish@release/v1

@@ -27,6 +27,8 @@ pyMV2H compare_files -g reference.txt -t transcription.txt [-a] [-p <penalty>]
 
 CI (`.github/workflows/python-package.yml`) runs flake8 and pytest on every push for Python 3.10–3.14 (the oldest and newest the `ubuntu-latest` runner offered when it was last updated), and `pyproject.toml` requires 3.10, so keep the code free of syntax newer than 3.10 unless both are updated.
 
+Releasing: bump `__version__`, head the `CHANGELOG.md` section with the version, push, then publish a GitHub release whose tag is that version (`2.0.0`, no `v` needed). `.github/workflows/publish.yml` then builds, tests the wheel and uploads to PyPI through trusted publishing (no token; the `pypi` environment and the publisher entry on PyPI must exist). It refuses a tag that differs from `__version__`.
+
 ## Architecture
 
 There are two stages, and they only communicate through a text file:
