@@ -1,5 +1,6 @@
 """
-The values a piece of music is made of. All the times are in milliseconds.
+The values a piece of music is made of. All the times are in milliseconds: whole numbers in a file,
+and any number in a piece which is built from values.
 """
 from typing import NamedTuple
 
@@ -7,16 +8,16 @@ from typing import NamedTuple
 class Note(NamedTuple):
     pitch: int
     #: The time the note starts in the performance
-    onset: int
+    onset: float
     #: The time the note starts in the score (quantized)
-    score_onset: int
+    score_onset: float
     #: The time the note ends in the score (quantized)
-    score_offset: int
+    score_offset: float
     voice: int
 
 
 class Tatum(NamedTuple):
-    time: int
+    time: float
 
 
 class Hierarchy(NamedTuple):
@@ -25,20 +26,20 @@ class Hierarchy(NamedTuple):
     tatums_per_sub_beat: int
     #: The length of the anacrusis (the incomplete first bar), in tatums
     anacrusis_length: int
-    time: int = 0
+    time: float = 0
 
 
 class Key(NamedTuple):
     #: The pitch class of the tonic, from 0 (C) to 11 (B)
     tonic: int
     is_major: bool
-    time: int = 0
+    time: float = 0
 
 
 class Grouping(NamedTuple):
     """A sub beat, a beat or a bar."""
-    start_time: int
-    end_time: int
+    start_time: float
+    end_time: float
 
 
 class TimeSignature(NamedTuple):

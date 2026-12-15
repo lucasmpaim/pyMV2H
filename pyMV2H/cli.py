@@ -111,7 +111,7 @@ def _pieces(folder: str) -> dict:
         if kind is not None:
             found.append((file_name[:-len(EXTENSIONS[kind])], '.txt' not in EXTENSIONS[kind], file_name))
 
-    pieces = dict()
+    pieces: dict = dict()
     for name, is_midi, file_name in sorted(found):
         pieces.setdefault(name, os.path.join(folder, file_name))
     return pieces

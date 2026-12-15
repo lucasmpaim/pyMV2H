@@ -77,12 +77,12 @@ class MV2H:
         )
 
     def __str__(self):
-        return f'''
-Multi-pitch:    {self.multi_pitch}
-Voice:          {self.voice}
-Meter:          {self.meter}
-Value:          {self.note_value}
-Harmony:        {self.harmony}
-MV2H:           {self.mv2h}
-WEIGHTS:        {self.weights}
-        '''
+        return (
+            f'Multi-pitch:    {self.multi_pitch}\n'
+            f'Voice:          {self.voice}\n'
+            f'Meter:          {self.meter}\n'
+            f'Value:          {self.note_value}\n'
+            f'Harmony:        {self.harmony}\n'
+            f'MV2H:           {self.mv2h}\n'
+            f'WEIGHTS:        {self.weights}'
+        )

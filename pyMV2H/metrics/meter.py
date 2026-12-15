@@ -48,13 +48,15 @@ def _get_groupings(music: Music) -> list:
 
     groups = list()
     # The time the current sub beat, beat and bar started at
-    starts = [None, None, None]
+    starts: list = [None, None, None]
     hierarchy_index = 0
-    sizes = None
+    # Tatums in a sub beat, a beat and a bar
+    sizes: tuple = ()
+    tatum_num = 0
 
     for tatum in tatums:
         # The first hierarchy holds from the start; a later one from the first tatum at or after its time
-        new_hierarchy = sizes is None
+        new_hierarchy = len(sizes) == 0
         while hierarchy_index + 1 < len(hierarchies) and hierarchies[hierarchy_index + 1].time <= tatum.time:
             hierarchy_index += 1
             new_hierarchy = True
@@ -63,7 +65,6 @@ def _get_groupings(music: Music) -> list:
             hierarchy = hierarchies[hierarchy_index]
             tatums_per_beat = hierarchy.tatums_per_sub_beat * hierarchy.sub_beats_per_beat
             tatums_per_bar = tatums_per_beat * hierarchy.beats_per_bar
-            # Tatums in a sub beat, a beat and a bar
             sizes = (hierarchy.tatums_per_sub_beat, tatums_per_beat, tatums_per_bar)
             # The position of this tatum in its bar
             tatum_num = 0 if hierarchy.anacrusis_length == 0 else tatums_per_bar - hierarchy.anacrusis_length

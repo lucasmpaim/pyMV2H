@@ -1,6 +1,7 @@
 from bisect import bisect_right
 from collections import defaultdict
 from functools import cached_property
+from typing import NamedTuple
 
 from mido import MidiFile
 
@@ -9,6 +10,17 @@ from pyMV2H.utils.types import Tatum, Note, TimeSignature, Hierarchy, Key
 
 # The tempo of a MIDI file which does not set one, in microseconds per quarter note
 DEFAULT_TEMPO = 500_000
+
+
+class MidiMeta(NamedTuple):
+    """What a MIDI file says about its music, apart from the notes."""
+    #: Microseconds per quarter note: the last tempo of the file
+    tempo: int
+    #: The first time signature of the file
+    time_signature: TimeSignature
+    keys: list
+    #: The length of the file
+    seconds: float
 
 
 def key_tonic(key_name: str) -> int:
@@ -32,32 +44,33 @@ class MidiConverter(BaseConverter):
         return MidiFile(self.file)
 
     @cached_property
-    def _meta(self) -> dict:
+    def _meta(self) -> 'MidiMeta':
         """
         The tempo, time signature, keys and length of the file, from one pass over its events.
         """
-        meta = dict(tempo=DEFAULT_TEMPO, time_signature=None, keys=dict(), seconds=0.)
+        tempo = DEFAULT_TEMPO
+        time_signature = None
+        keys: dict = dict()
+        seconds = 0.
 
         # Iterating a MidiFile merges its tracks; the time of an event is the time since the one before it
         for event in self._midi:
-            meta['seconds'] += event.time
+            seconds += event.time
             if event.type == 'set_tempo':
-                meta['tempo'] = event.tempo
-            elif event.type == 'time_signature' and meta['time_signature'] is None:
-                if meta['seconds'] == 0 and (event.numerator, event.denominator) == (1, 1):
+                tempo = event.tempo
+            elif event.type == 'time_signature' and time_signature is None:
+                if seconds == 0 and (event.numerator, event.denominator) == (1, 1):
                     # MuseScore writes a 1/1 at the start of a file for a score without time signature.
                     # Like the original MV2H, take it as no time signature: 4/4, the default of MIDI.
-                    meta['time_signature'] = TimeSignature(4, 4)
+                    time_signature = TimeSignature(4, 4)
                 else:
-                    meta['time_signature'] = TimeSignature(event.numerator, event.denominator)
+                    time_signature = TimeSignature(event.numerator, event.denominator)
             elif event.type == 'key_signature':
                 # One key for each time: the tracks of a file usually repeat the key signature
-                time = round(meta['seconds'] * 1_000)
-                meta['keys'][time] = Key(key_tonic(event.key), not event.key.endswith('m'), time)
+                time = round(seconds * 1_000)
+                keys[time] = Key(key_tonic(event.key), not event.key.endswith('m'), time)
 
-        if meta['time_signature'] is None:
-            meta['time_signature'] = TimeSignature(4, 4)
-        return meta
+        return MidiMeta(tempo, time_signature or TimeSignature(4, 4), list(keys.values()), seconds)
 
     def is_valid_file(self) -> bool:
         try:
@@ -70,12 +83,12 @@ class MidiConverter(BaseConverter):
         seconds_of = self._tick_to_seconds()
         notes = list()
         # The voice of each instrument, numbered in the order of their first note
-        voices = dict()
+        voices: dict = dict()
 
         for track_index, track in enumerate(self._midi.tracks):
-            programs = defaultdict(int)
+            programs: dict = defaultdict(int)
             # The ticks at which the notes that are sounding started, by channel and pitch
-            open_notes = dict()
+            open_notes: dict = dict()
             tick = 0
 
             for event in track:
@@ -139,9 +152,9 @@ class MidiConverter(BaseConverter):
         return seconds_of
 
     def get_tatum(self) -> list:
-        milli_seconds_per_quarter = self._meta['tempo'] / 1_000
-        milli_per_sub_beat = self.get_millis_per_sub_beat(milli_seconds_per_quarter, self._meta['time_signature'])
-        file_duration = int(self._meta['seconds'] * 1_000)
+        milli_seconds_per_quarter = self._meta.tempo / 1_000
+        milli_per_sub_beat = self.get_millis_per_sub_beat(milli_seconds_per_quarter, self._meta.time_signature)
+        file_duration = int(self._meta.seconds * 1_000)
 
         tatums = list()
         current_time = 0.0
@@ -159,10 +172,10 @@ class MidiConverter(BaseConverter):
         return time_signature.denominator / 2
 
     def get_key_signature(self) -> list:
-        return list(self._meta['keys'].values())
+        return self._meta.keys
 
     def get_hierarchy(self) -> Hierarchy:
-        time_signature = self._meta['time_signature']
+        time_signature = self._meta.time_signature
         if self._is_compound(time_signature):
             # 6/8, 9/8, 12/8...: each beat is 3 sub beats
             return Hierarchy(time_signature.numerator // 3, 3, 1, 0, 0)

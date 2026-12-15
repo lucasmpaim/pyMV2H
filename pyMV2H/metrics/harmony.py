@@ -15,7 +15,7 @@ def harmony_score(reference: Music, transcription: Music):
     if total_duration <= 0:
         return 0.
     # The time for which each key score occurs
-    time_by_score = defaultdict(int)
+    time_by_score: dict = defaultdict(int)
 
     for transcription_key, transcription_key_end in _key_spans(transcription.keys, duration):
         for reference_key, reference_key_end in _key_spans(reference.keys, duration):

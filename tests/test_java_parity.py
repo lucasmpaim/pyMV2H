@@ -1,4 +1,4 @@
-"""Tests for our `pyMV2H compare_files` subcommand."""
+"""The scores must be the ones of the original Java implementation: see input_files/output_java/README.md."""
 
 
 from subprocess import PIPE, check_output, CalledProcessError
@@ -15,11 +15,9 @@ class TestCompareFiles(TestCase):
 
     @classmethod
     def setUpClass(cls):
-        current_path = os.path.dirname(__file__)
-        current_path = os.path.join(current_path, '../../')
-
-        cls._output_file = f'{current_path}tests/input_files/output_java/output_test_cases.txt'
-        cls._transcription_dir = f'{current_path}tests/input_files/transcription_files'
+        input_files = os.path.join(os.path.dirname(__file__), 'input_files')
+        cls._output_file = os.path.join(input_files, 'output_java', 'output_test_cases.txt')
+        cls._transcription_dir = os.path.join(input_files, 'transcription_files')
         cls._replace_key = '${TRANSCRIPTION_DIR}'
 
     def test_if_file_exists(self):

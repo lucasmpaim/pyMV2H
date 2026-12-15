@@ -100,7 +100,7 @@ def _match_indexes(
         onset_tolerance = algorithm_config.ONSET_DELTA
 
     # The position of the reference notes of each pitch, in the given order
-    indexes_by_pitch = defaultdict(list)
+    indexes_by_pitch: dict = defaultdict(list)
     for index, note in enumerate(reference_notes):
         indexes_by_pitch[note.pitch].append(index)
 
@@ -134,10 +134,10 @@ def _first_free_matches(
     """
     # The lists lose their notes as they are matched
     free_indexes = {pitch: list(indexes) for pitch, indexes in indexes_by_pitch.items()}
-    reference_index_of = dict()
+    reference_index_of: dict = dict()
 
     for transcription_index, note in enumerate(transcription_notes):
-        candidates = free_indexes.get(note.pitch, ())
+        candidates = free_indexes.get(note.pitch, [])
         for position, reference_index in enumerate(candidates):
             if abs(reference_notes[reference_index].onset - note.onset) <= onset_tolerance:
                 reference_index_of[transcription_index] = reference_index
@@ -154,13 +154,13 @@ def _maximum_matching(candidates: list) -> dict:
     :param candidates: for each item of one side, the items of the other side it can be paired with
     :return: the item of the other side each paired item got
     """
-    right_of_left = dict()
-    left_of_right = dict()
+    right_of_left: dict = dict()
+    left_of_right: dict = dict()
 
     for start in range(len(candidates)):
         # Look for a free item on the right, breadth first. A taken one can be reached too:
         # the search goes on from the item which holds it, which then has to find another.
-        reached_from = dict()
+        reached_from: dict = dict()
         queue = deque([start])
         free_right = None
         while queue and free_right is None:
