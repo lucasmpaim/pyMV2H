@@ -9,28 +9,28 @@ from ..utils.types import Grouping, Hierarchy
 DEFAULT_HIERARCHY = Hierarchy(4, 2, 4, 0, 0)
 
 
-def meter_score(p_music: Music, t_music: Music):
-    t_groupings = _get_groupings(t_music)
-    p_groupings = _get_groupings(p_music)
+def meter_score(reference: Music, transcription: Music):
+    transcription_groupings = _get_groupings(transcription)
+    reference_groupings = _get_groupings(reference)
 
-    # The groupings are created in the order of their end time, so the ground truth groupings that
+    # The groupings are created in the order of their end time, so the reference groupings that
     # can match a transcription grouping are next to each other.
-    p_end_times = [p_group.end_time for p_group in p_groupings]
-    p_matched = [False] * len(p_groupings)
+    reference_end_times = [grouping.end_time for grouping in reference_groupings]
+    matched = [False] * len(reference_groupings)
     true_positives = 0
     epsilon = algorithm_config.GROUPING_EPSILON
 
-    for t_group in t_groupings:
-        first = bisect_left(p_end_times, t_group.end_time - epsilon)
-        last = bisect_right(p_end_times, t_group.end_time + epsilon, first)
-        for p_index in range(first, last):
-            if not p_matched[p_index] and grouping_match(t_group, p_groupings[p_index]):
-                p_matched[p_index] = True
+    for grouping in transcription_groupings:
+        first = bisect_left(reference_end_times, grouping.end_time - epsilon)
+        last = bisect_right(reference_end_times, grouping.end_time + epsilon, first)
+        for index in range(first, last):
+            if not matched[index] and grouping_match(grouping, reference_groupings[index]):
+                matched[index] = True
                 true_positives += 1
                 break
 
-    false_positives = len(t_groupings) - true_positives
-    false_negatives = len(p_groupings) - true_positives
+    false_positives = len(transcription_groupings) - true_positives
+    false_negatives = len(reference_groupings) - true_positives
 
     return f1_score(true_positives, false_positives, false_negatives)
 
@@ -61,12 +61,12 @@ def _get_groupings(music: Music) -> list:
 
         if new_hierarchy:
             hierarchy = hierarchies[hierarchy_index]
-            tatums_per_beat = hierarchy.tpsb * hierarchy.sbpb
-            tatums_per_bar = tatums_per_beat * hierarchy.bpb
+            tatums_per_beat = hierarchy.tatums_per_sub_beat * hierarchy.sub_beats_per_beat
+            tatums_per_bar = tatums_per_beat * hierarchy.beats_per_bar
             # Tatums in a sub beat, a beat and a bar
-            sizes = (hierarchy.tpsb, tatums_per_beat, tatums_per_bar)
+            sizes = (hierarchy.tatums_per_sub_beat, tatums_per_beat, tatums_per_bar)
             # The position of this tatum in its bar
-            tatum_num = 0 if hierarchy.al == 0 else tatums_per_bar - hierarchy.al
+            tatum_num = 0 if hierarchy.anacrusis_length == 0 else tatums_per_bar - hierarchy.anacrusis_length
         else:
             tatum_num += 1
 

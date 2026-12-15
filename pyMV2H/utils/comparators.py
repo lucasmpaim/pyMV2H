@@ -1,5 +1,5 @@
 def note_sort_key(note):
     """
-    The key to sort notes with: by value onset, then pitch, onset, voice and value offset.
+    The key to sort notes with: by onset in the score, then pitch, performed onset, voice and offset in the score.
     """
-    return note.on_val, note.pitch, note.on, note.voice, note.off_val
+    return note.score_onset, note.pitch, note.onset, note.voice, note.score_offset

@@ -35,7 +35,7 @@ def mir_eval_score(reference: list, transcription: list, onset_tolerance, offset
 
     def intervals(notes):
         # mir_eval does not take a note without duration
-        return np.array([[note.on / 1000, max(note.off_val, note.on + 1) / 1000] for note in notes])
+        return np.array([[note.onset / 1000, max(note.score_offset, note.onset + 1) / 1000] for note in notes])
 
     def frequencies(notes):
         return np.array([440. * 2 ** ((note.pitch - 69) / 12) for note in notes])
@@ -65,8 +65,8 @@ def random_piece(generator: random.Random) -> tuple:
 
     transcription = list()
     for note in generator.choices(reference, k=generator.randint(1, len(reference) + 3)):
-        onset = note.on + generator.randint(-70, 70)
-        offset = max(onset + 1, note.off_val + generator.randint(-70, 70))
+        onset = note.onset + generator.randint(-70, 70)
+        offset = max(onset + 1, note.score_offset + generator.randint(-70, 70))
         transcription.append(Note(note.pitch, onset, onset, offset, 0))
 
     return Music([], [], reference, []).notes, Music([], [], transcription, []).notes

@@ -20,12 +20,12 @@ class Music:
     for each time, and they are ordered by time.
     """
 
-    def __init__(self, tatums, keys, notes, hierarchy):
+    def __init__(self, tatums, keys, notes, hierarchies):
         self.file_name = None
         self.tatums = _one_per_time(tatums)
         self.keys = _one_per_time(keys)
         self.notes = sorted(notes, key=note_sort_key)
-        self.hierarchies = _one_per_time(hierarchy)
+        self.hierarchies = _one_per_time(hierarchies)
 
         # Create music voices
         self.voices = list()
@@ -39,7 +39,7 @@ class Music:
         # The last time of the piece
         self.duration = max(
             [0.] +
-            [note.off_val for note in self.notes] +
+            [note.score_offset for note in self.notes] +
             [key.time for key in self.keys] +
             [tatum.time for tatum in self.tatums]
         )

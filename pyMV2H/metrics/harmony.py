@@ -4,24 +4,24 @@ from pyMV2H.utils.music import Music
 from ..utils.types import Key
 
 
-def harmony_score(p_music: Music, t_music: Music):
-    if len(p_music.keys) == 0:
+def harmony_score(reference: Music, transcription: Music):
+    if len(reference.keys) == 0:
         # TODO: return chord progression score
         return 0.
 
-    duration = p_music.duration
+    duration = reference.duration
     # The time from the first key of the ground truth to the end of the piece: what comes before has no key
-    total_duration = duration - p_music.keys[0].time
+    total_duration = duration - reference.keys[0].time
     if total_duration <= 0:
         return 0.
     # The time for which each key score occurs
     time_by_score = defaultdict(int)
 
-    for t_key, t_key_end in _key_spans(t_music.keys, duration):
-        for p_key, p_key_end in _key_spans(p_music.keys, duration):
-            overlap = min(t_key_end, p_key_end) - max(t_key.time, p_key.time)
+    for transcription_key, transcription_key_end in _key_spans(transcription.keys, duration):
+        for reference_key, reference_key_end in _key_spans(reference.keys, duration):
+            overlap = min(transcription_key_end, reference_key_end) - max(transcription_key.time, reference_key.time)
             if overlap > 0:
-                time_by_score[_get_key_score(p_key, t_key)] += overlap
+                time_by_score[_get_key_score(reference_key, transcription_key)] += overlap
 
     weighted_correct_duration = sum(score * time for score, time in time_by_score.items())
     return weighted_correct_duration / total_duration
@@ -35,36 +35,29 @@ def _key_spans(keys: list, duration) -> list:
     return list(zip(keys, ends))
 
 
-def _get_key_score(p_note: Key, t_note: Key) -> float:
+def _get_key_score(reference_key: Key, transcription_key: Key) -> float:
     """
-    Get the score of a transcribed key given some ground truth.
-    :param p_note:
-    :param t_note:
+    Get the score of a transcribed key given the key of the reference.
+
     :return: The score of the transcribed key. 1 for a perfect match,
      0.5 for correct mode but tonic off by a perfect 5th,
-      0.3 for relative major or minor(CM, am),
-      0.2 for parallel major or minor (CM, cm), and 0 otherwise.
+     0.3 for relative major or minor (CM, am),
+     0.2 for parallel major or minor (CM, cm), and 0 otherwise.
     """
-    # Correct
-    if p_note.tonic == t_note.tonic and p_note.is_major == t_note.is_major:
-        return 1.
+    same_mode = reference_key.is_major == transcription_key.is_major
+    # How many semitones the transcribed tonic is above the reference tonic
+    interval = (transcription_key.tonic - reference_key.tonic) % 12
 
-    # Perfect fifth higher
-    if p_note.is_major == t_note.is_major and p_note.tonic == (t_note.tonic + 7) % 12:
-        return 0.5
+    if same_mode:
+        if interval == 0:
+            return 1.
+        # A perfect fifth higher or lower
+        return 0.5 if interval in (7, 5) else 0.
 
-    # Perfect fifth lower
-    if p_note.is_major == t_note.is_major and p_note.tonic == (t_note.tonic + 5) % 12:
-        return 0.5
-
-    # Relative major or minor: the tonic of the major key is a minor third above the one of the minor key
-    if p_note.is_major != t_note.is_major:
-        major, minor = (p_note, t_note) if p_note.is_major else (t_note, p_note)
-        if major.tonic == (minor.tonic + 3) % 12:
-            return 0.3
-
-    # parallel major or minor
-    if p_note.tonic == t_note.tonic and p_note.is_major != t_note.is_major:
+    if interval == 0:
+        # Parallel major or minor
         return 0.2
 
-    return 0.
+    # Relative major or minor: the tonic of the major key is a minor third above the one of the minor key
+    major_above_minor = interval if transcription_key.is_major else (12 - interval) % 12
+    return 0.3 if major_above_minor == 3 else 0.

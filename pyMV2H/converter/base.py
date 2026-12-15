@@ -59,7 +59,7 @@ class BaseConverter(abc.ABC):
             tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
             keys=self.get_key_signature(),
             notes=[Note(*[round_half_up(value) for value in note]) for note in self.get_notes()],
-            hierarchy=[hierarchy._replace(time=round_half_up(hierarchy.time))],
+            hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
         )
 
     def convert_file(self):
@@ -70,13 +70,14 @@ class BaseConverter(abc.ABC):
         with open(self.output, 'w') as output:
             for note in sorted(self.get_notes(), key=note_sort_key):
                 output.write(
-                    f'Note {round_half_up(note.pitch)} {round_half_up(note.on)} {round_half_up(note.on_val)} '
-                    f'{round_half_up(note.off_val)} {round_half_up(note.voice)}\n'
+                    f'Note {round_half_up(note.pitch)} {round_half_up(note.onset)} {round_half_up(note.score_onset)} '
+                    f'{round_half_up(note.score_offset)} {round_half_up(note.voice)}\n'
                 )
             for tatum in self.get_tatum():
                 output.write(f'Tatum {round_half_up(tatum.time)}\n')
             output.write(
-                f'Hierarchy {hierarchy.bpb},{hierarchy.sbpb} {hierarchy.tpsb} a={hierarchy.al} {hierarchy.time}\n'
+                f'Hierarchy {hierarchy.beats_per_bar},{hierarchy.sub_beats_per_beat} '
+                f'{hierarchy.tatums_per_sub_beat} a={hierarchy.anacrusis_length} {hierarchy.time}\n'
             )
             for key in self.get_key_signature():
                 output.write(f'{self._convert_key_to_line(key)}\n')

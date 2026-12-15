@@ -9,16 +9,21 @@ from pyMV2H.utils.types import MV2HWeights
 
 
 def mv2h(
-        p_music: Music,
-        t_music: Music,
+        reference: Music,
+        transcription: Music,
         weights: MV2HWeights = MV2HWeights()
-):
+) -> MV2H:
+    """
+    Compute the MV2H of a transcription against its reference. Both must be on the same clock.
 
-    multi_pitch = multi_pitch_accuracy(p_music.notes, t_music.notes)
-    voice, voice_match = voice_score(p_music, t_music, True)
-    harmony = harmony_score(p_music, t_music)
-    meter = meter_score(p_music, t_music)
-    note_value = note_value_score(p_music, t_music, voice_match)
+    :param weights: the weight of each score in the average
+    :return: the five scores and their average
+    """
+    multi_pitch = multi_pitch_accuracy(reference.notes, transcription.notes)
+    voice, voice_match = voice_score(reference, transcription, True)
+    harmony = harmony_score(reference, transcription)
+    meter = meter_score(reference, transcription)
+    note_value = note_value_score(reference, transcription, voice_match)
 
     # The raw scores: MV2H applies the weights.
     return MV2H(

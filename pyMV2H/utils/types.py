@@ -7,11 +7,11 @@ from typing import NamedTuple
 class Note(NamedTuple):
     pitch: int
     #: The time the note starts in the performance
-    on: int
+    onset: int
     #: The time the note starts in the score (quantized)
-    on_val: int
+    score_onset: int
     #: The time the note ends in the score (quantized)
-    off_val: int
+    score_offset: int
     voice: int
 
 
@@ -20,14 +20,11 @@ class Tatum(NamedTuple):
 
 
 class Hierarchy(NamedTuple):
-    #: Beats per bar
-    bpb: int
-    #: Sub beats per beat
-    sbpb: int
-    #: Tatums per sub beat
-    tpsb: int
-    #: Length of the anacrusis, in tatums
-    al: int
+    beats_per_bar: int
+    sub_beats_per_beat: int
+    tatums_per_sub_beat: int
+    #: The length of the anacrusis (the incomplete first bar), in tatums
+    anacrusis_length: int
     time: int = 0
 
 
