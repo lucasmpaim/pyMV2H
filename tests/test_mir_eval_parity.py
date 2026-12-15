@@ -143,6 +143,40 @@ class TestMirEvalParity(TestCase):
                 with self.subTest(piece=piece, tolerances=tolerances):
                     self.assert_same_score(reference, transcription, *tolerances)
 
+    def test_one_note_on_and_around_each_tolerance(self):
+        # Every decision at the edge of a tolerance, one note at a time: a note which is off by exactly the
+        # tolerance, by one millisecond less and by one more, early and late, at many places in time.
+        frame = 32
+        onsets = range(0, 40 * frame, frame)
+        durations = [64, 160, 250, 256, 320, 480, 640, 960, 1600, 3200]
+        # What mir_eval said for the notes which are off by exactly a tolerance over 50 ms
+        on_the_ratio = set()
+
+        for duration, onset in itertools.product(durations, onsets):
+            reference = [Note(60, onset, onset, onset + duration, 0)]
+            ratio_tolerance = max(50, round(0.2 * duration))
+            edges = [
+                # (onset error, offset error, tolerances)
+                *((error, 0, (50, None, None)) for error in (49, 50, 51)),
+                *((error, 0, (50, None, 0.2)) for error in (49, 50, 51)),
+                *((0, error, (50, 50, None)) for error in (49, 50, 51)),
+                *((0, ratio_tolerance + step, (50, None, 0.2)) for step in (-1, 0, 1)),
+                *((0, max(20, round(0.1 * duration)) + step, (50, 20, 0.1)) for step in (-1, 0, 1)),
+            ]
+            for (onset_error, offset_error, tolerances), sign in itertools.product(edges, (-1, 1)):
+                start, end = onset + sign * onset_error, onset + duration + sign * offset_error
+                if start < 0 or end <= start:
+                    continue
+                transcription = [Note(60, start, start, end, 0)]
+                with self.subTest(duration=duration, onset=onset, onset_error=sign * onset_error,
+                                  offset_error=sign * offset_error, tolerances=tolerances):
+                    self.assert_same_score(reference, transcription, *tolerances)
+                if tolerances == (50, None, 0.2) and offset_error == ratio_tolerance > 50:
+                    on_the_ratio.add(mir_eval_score(reference, transcription, *tolerances)[0])
+
+        # mir_eval takes some of them and not others: both cases were compared
+        self.assertEqual(on_the_ratio, {0., 1.})
+
     def test_mv2h_multi_pitch_is_the_onset_only_f1(self):
         from pyMV2H.metrics.mv2h import mv2h
 

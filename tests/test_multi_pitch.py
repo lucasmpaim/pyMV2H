@@ -119,6 +119,111 @@ class TestOffsetRatio(TestCase):
         self.assertEqual(multi_pitch_accuracy([note(60, 0, 2000)], [note(60, 60, 2000)], offset_ratio=0.2), 0.)
 
 
+class TestBoundaries(TestCase):
+    """A note which is off by exactly a tolerance, and by one millisecond less and more, early and late."""
+
+    def assert_matches(self, expected: bool, reference, transcription, **tolerances):
+        score = multi_pitch_accuracy([reference], [transcription], **tolerances)
+        self.assertEqual(score, 1. if expected else 0., (reference, transcription, tolerances))
+
+    def test_onset(self):
+        reference = note(60, 1000, 2000)
+        for tolerance, options in ((50, {}), (30, dict(onset_tolerance=30)), (0, dict(onset_tolerance=0))):
+            for sign in (-1, 1):
+                on_it = note(60, 1000 + sign * tolerance, 2000)
+                outside = note(60, 1000 + sign * (tolerance + 1), 2000)
+                self.assert_matches(True, reference, on_it, **options)
+                self.assert_matches(False, reference, outside, **options)
+                if tolerance > 0:
+                    inside = note(60, 1000 + sign * (tolerance - 1), 2000)
+                    self.assert_matches(True, reference, inside, **options)
+
+    def test_onset_with_every_offset_rule(self):
+        reference = note(60, 1000, 2000)
+        for options in (dict(offset_tolerance=50), dict(offset_ratio=0.2), dict(offset_tolerance=20, offset_ratio=0.2)):
+            for sign in (-1, 1):
+                self.assert_matches(True, reference, note(60, 1000 + sign * 50, 2000), **options)
+                self.assert_matches(False, reference, note(60, 1000 + sign * 51, 2000), **options)
+
+    def test_fixed_offset(self):
+        reference = note(60, 1000, 2000)
+        for tolerance in (50, 100, 0):
+            for sign in (-1, 1):
+                self.assert_matches(True, reference, note(60, 1000, 2000 + sign * tolerance), offset_tolerance=tolerance)
+                self.assert_matches(
+                    False, reference, note(60, 1000, 2000 + sign * (tolerance + 1)), offset_tolerance=tolerance
+                )
+
+    def test_fixed_offset_does_not_grow_with_the_note(self):
+        reference = note(60, 0, 10_000)
+        self.assert_matches(True, reference, note(60, 0, 10_050), offset_tolerance=50)
+        self.assert_matches(False, reference, note(60, 0, 10_051), offset_tolerance=50)
+
+    def test_ratio_of_a_short_note_is_the_smallest_tolerance(self):
+        # 20% of 100 ms is 20 ms: the tolerance is 50 ms
+        reference = note(60, 1000, 1100)
+        for sign in (-1, 1):
+            self.assert_matches(True, reference, note(60, 1000, 1100 + sign * 50), offset_ratio=0.2)
+            self.assert_matches(False, reference, note(60, 1000, 1100 + sign * 51), offset_ratio=0.2)
+
+    def test_ratio_where_it_meets_the_smallest_tolerance(self):
+        # 20% of 250 ms is 50 ms: both tolerances are the same
+        reference = note(60, 1000, 1250)
+        for sign in (-1, 1):
+            self.assert_matches(True, reference, note(60, 1000, 1250 + sign * 50), offset_ratio=0.2)
+            self.assert_matches(False, reference, note(60, 1000, 1250 + sign * 51), offset_ratio=0.2)
+        # One millisecond longer and the tolerance is over 50 ms
+        self.assert_matches(False, note(60, 1000, 1255), note(60, 1000, 1306), offset_ratio=0.2)
+        self.assert_matches(True, note(60, 1000, 1260), note(60, 1000, 1311), offset_ratio=0.2)
+
+    def test_ratio_around_the_tolerance_of_a_long_note(self):
+        # 20% of 320 ms is 64 ms: one millisecond inside is right and one outside is wrong, wherever the note is
+        for onset in range(0, 32 * 50, 32):
+            reference = note(60, onset, onset + 320)
+            for sign in (-1, 1):
+                self.assert_matches(True, reference, note(60, onset, onset + 320 + sign * 63), offset_ratio=0.2)
+                self.assert_matches(False, reference, note(60, onset, onset + 320 + sign * 65), offset_ratio=0.2)
+
+    def test_ratio_exactly_on_the_tolerance_of_a_long_note_follows_mir_eval(self):
+        # 64 ms off for a tolerance of 64 ms. mir_eval works in seconds: 20% of (0.32 - 0) is 0.064, but
+        # 20% of (0.352 - 0.032) is 0.06399999999999999, less than the difference. So the same note is right
+        # at one place and wrong at another, and the score must say what mir_eval says.
+        for sign in (-1, 1):
+            self.assert_matches(True, note(60, 0, 320), note(60, 0, 320 + sign * 64), offset_ratio=0.2)
+            self.assert_matches(False, note(60, 32, 352), note(60, 32, 352 + sign * 64), offset_ratio=0.2)
+
+    def test_ratio_with_another_smallest_tolerance(self):
+        reference = note(60, 1000, 1100)
+        for sign in (-1, 1):
+            options = dict(offset_tolerance=30, offset_ratio=0.2)
+            self.assert_matches(True, reference, note(60, 1000, 1100 + sign * 30), **options)
+            self.assert_matches(False, reference, note(60, 1000, 1100 + sign * 31), **options)
+
+    def test_ratio_without_smallest_tolerance(self):
+        # Only the ratio: 20% of 100 ms
+        reference = note(60, 1000, 1100)
+        options = dict(offset_tolerance=0, offset_ratio=0.2)
+        self.assert_matches(True, reference, note(60, 1000, 1119), **options)
+        self.assert_matches(False, reference, note(60, 1000, 1121), **options)
+
+    def test_ratio_of_zero_is_a_fixed_tolerance(self):
+        reference = note(60, 0, 10_000)
+        for offset, expected in ((10_050, True), (10_051, False)):
+            self.assert_matches(expected, reference, note(60, 0, offset), offset_tolerance=50, offset_ratio=0.)
+            self.assert_matches(expected, reference, note(60, 0, offset), offset_tolerance=50)
+
+    def test_reference_note_without_duration(self):
+        reference = note(60, 1000, 1000)
+        self.assert_matches(True, reference, note(60, 1000, 1050), offset_ratio=0.2)
+        self.assert_matches(False, reference, note(60, 1000, 1051), offset_ratio=0.2)
+
+    def test_the_tolerance_comes_from_the_reference_note_and_not_from_the_transcription(self):
+        # 1000 ms against 1210 ms: 210 ms is over 20% of 1000 but under 20% of 1210
+        short, long = note(60, 0, 1000), note(60, 0, 1210)
+        self.assert_matches(False, short, long, offset_ratio=0.2)
+        self.assert_matches(True, long, short, offset_ratio=0.2)
+
+
 class TestCounts(TestCase):
 
     def test_precision_and_recall(self):
