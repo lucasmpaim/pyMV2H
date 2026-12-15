@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from typing import Optional
 
-from pyMV2H.utils.algorithm_config import ONSET_DELTA, GROUPING_EPSILON
+from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.types import Note, Grouping
 
 
@@ -14,7 +14,7 @@ def note_match(note_a: Note, note_b: Note) -> bool:
     """
     return (
             note_a.pitch == note_b.pitch and
-            abs(note_a.on - note_b.on) <= ONSET_DELTA
+            abs(note_a.on - note_b.on) <= algorithm_config.ONSET_DELTA
     )
 
 
@@ -29,15 +29,15 @@ def grouping_match(group_a: Grouping, group_b: Grouping) -> bool:
     :return: a boolean that indicates if both groups are a match
     """
     return (
-        abs(group_a.start_time - group_b.start_time) <= GROUPING_EPSILON and
-        abs(group_a.end_time - group_b.end_time) <= GROUPING_EPSILON
+        abs(group_a.start_time - group_b.start_time) <= algorithm_config.GROUPING_EPSILON and
+        abs(group_a.end_time - group_b.end_time) <= algorithm_config.GROUPING_EPSILON
     )
 
 
 def match_notes(
     p_notes: list,
     t_notes: list,
-    onset_tolerance: float = ONSET_DELTA,
+    onset_tolerance: Optional[float] = None,
     offset_tolerance: Optional[float] = None
 ) -> tuple:
     """
@@ -51,7 +51,8 @@ def match_notes(
 
     :param p_notes: the notes of the ground truth
     :param t_notes: the notes of the transcription
-    :param onset_tolerance: the largest difference between the onsets of two matching notes, in milliseconds
+    :param onset_tolerance: the largest difference between the onsets of two matching notes, in milliseconds.
+     When it is not given it is algorithm_config.ONSET_DELTA: 50
     :param offset_tolerance: the largest difference between their offsets, in milliseconds, or None
      to not compare the offsets
     :return: the matches as a list of (transcription note, ground truth note) in the order of the
@@ -70,7 +71,7 @@ def match_notes(
 def count_matches(
     p_notes: list,
     t_notes: list,
-    onset_tolerance: float = ONSET_DELTA,
+    onset_tolerance: Optional[float] = None,
     offset_tolerance: Optional[float] = None
 ) -> int:
     """
@@ -83,6 +84,10 @@ def _match_indexes(p_notes: list, t_notes: list, onset_tolerance: float, offset_
     """
     The matches of match_notes, as the index of the ground truth note of each matched transcription note index.
     """
+    if onset_tolerance is None:
+        # Read now and not when the module is imported, so that the value of algorithm_config can be changed
+        onset_tolerance = algorithm_config.ONSET_DELTA
+
     # The position of the ground truth notes of each pitch, in the given order
     p_indexes_by_pitch = defaultdict(list)
     for p_index, p_note in enumerate(p_notes):
@@ -169,7 +174,7 @@ def match_note_list(
     t_notes: list,
     export_decisions_in: Optional[str] = None,
     line_prefix: Optional[str] = None,
-    onset_tolerance: float = ONSET_DELTA,
+    onset_tolerance: Optional[float] = None,
     offset_tolerance: Optional[float] = None
 ) -> dict:
     """

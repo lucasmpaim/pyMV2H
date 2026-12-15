@@ -1,6 +1,6 @@
 from pyMV2H.metrics.voice import voice_score
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.algorithm_config import DURATION_DELTA
+from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.types import Note
 
 
@@ -30,7 +30,7 @@ def _get_note_score(p_note: Note, t_note: Note) -> float:
     t_duration = abs(t_note.on_val - t_note.off_val)
 
     diff = abs(p_duration - t_duration)
-    if diff <= DURATION_DELTA:
+    if diff <= algorithm_config.DURATION_DELTA:
         return 1.
 
     if p_duration == 0:

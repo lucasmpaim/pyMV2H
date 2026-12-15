@@ -2,7 +2,7 @@ from bisect import bisect_left, bisect_right
 
 from .f1 import f1_score
 from pyMV2H.utils.music import Music
-from ..utils.algorithm_config import GROUPING_EPSILON
+from ..utils import algorithm_config
 from ..utils.matches import grouping_match
 from ..utils.types import Grouping, Hierarchy
 
@@ -18,10 +18,11 @@ def meter_score(p_music: Music, t_music: Music):
     p_end_times = [p_group.end_time for p_group in p_groupings]
     p_matched = [False] * len(p_groupings)
     true_positives = 0
+    epsilon = algorithm_config.GROUPING_EPSILON
 
     for t_group in t_groupings:
-        first = bisect_left(p_end_times, t_group.end_time - GROUPING_EPSILON)
-        last = bisect_right(p_end_times, t_group.end_time + GROUPING_EPSILON, first)
+        first = bisect_left(p_end_times, t_group.end_time - epsilon)
+        last = bisect_right(p_end_times, t_group.end_time + epsilon, first)
         for p_index in range(first, last):
             if not p_matched[p_index] and grouping_match(t_group, p_groupings[p_index]):
                 p_matched[p_index] = True

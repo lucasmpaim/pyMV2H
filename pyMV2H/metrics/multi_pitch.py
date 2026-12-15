@@ -1,7 +1,6 @@
 from typing import Optional
 
 from .f1 import f1_score
-from ..utils.algorithm_config import ONSET_DELTA
 from ..utils.matches import match_notes, write_note_decisions
 
 
@@ -12,7 +11,7 @@ def multi_pitch_accuracy(
     return_f1_detail=False,
     details_line_prefix=None,
     export_details_in_file=None,
-    onset_tolerance: float = ONSET_DELTA,
+    onset_tolerance: Optional[float] = None,
     offset_tolerance: Optional[float] = None
 ):
     """
