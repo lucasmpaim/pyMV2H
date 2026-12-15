@@ -4,65 +4,71 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 pyMV2H is a pure-Python port of the Java [MV2H](https://github.com/apmcleod/MV2H) metric (McLeod & Steedman, ISMIR 2018) for evaluating polyphonic music transcription. It is published on PyPI; the version lives in `pyMV2H/__init__.py` (read from there by `pyproject.toml`) and release notes in `CHANGELOG.md`.
 
+The owner uses it to compare MIDI files that are already time-aligned and have a single time signature, and considers the note F1 score the most important number it produces. Multi-tempo support, chords, MusicXML and alignment are deliberately out of scope.
+
 ## Commands
 
-Packaging is `pyproject.toml` with setuptools (no lock file, no checked-in venv). The package must be installed before testing, because some tests shell out to the `pyMV2H` console script and need it on `PATH`.
+Packaging is `pyproject.toml` with setuptools (no lock file, no checked-in venv). The package must be installed before testing, because a few tests shell out to the `pyMV2H` console script and need it on `PATH`.
 
 ```bash
-uv venv --python 3.12 venv            # `venv/` is git-ignored; the Homebrew default python3 (3.15) is too new for the deps
-uv pip install --python venv/bin/python -e '.[test]'
+uv venv --python 3.12 venv            # `venv/` is git-ignored
+uv pip install --python venv/bin/python -e '.[test,lint]'
 source venv/bin/activate
 
-pytest                                 # ~50 tests, a few seconds
+pytest                                 # ~110 tests, about 10 s (most of it is the mir_eval comparison)
 pytest tests/test_meter.py::TestGroupings::test_groupings_start_after_an_anacrusis
-pytest --cov=pyMV2H --cov-report=term-missing
+pytest --cov=pyMV2H --cov-report=term-missing --cov-fail-under=95   # what CI runs
 
-# what CI runs as lint (only the first is blocking); both are clean, keep them so
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+flake8 .                               # settings in .flake8 (127 columns, complexity 10); any warning fails CI
+mypy                                   # settings in pyproject.toml
 
+pyMV2H compare_files -g reference.mid -t transcription.mid [--json]     # files or two folders
+pyMV2H f1 -g reference.mid -t transcription.mid [--onset-tolerance 50] [--offset-tolerance 50] [--json]
 pyMV2H midi_converter -i in.mid -o out.txt
-pyMV2H compare_files -g reference.mid -t transcription.mid   # MIDI or converted text files
 ```
 
-CI (`.github/workflows/python-package.yml`) runs flake8 and pytest on every push for Python 3.10–3.14 (the oldest and newest the `ubuntu-latest` runner offered when it was last updated), and `pyproject.toml` requires 3.10, so keep the code free of syntax newer than 3.10 unless both are updated.
+CI (`.github/workflows/python-package.yml`) runs flake8, mypy and pytest with coverage on every push for Python 3.10–3.14, and `pyproject.toml` requires 3.10, so keep the code free of syntax newer than 3.10 unless both are updated. It also fails if `mir_eval` is not importable, because the tests that compare against it skip themselves when it is missing.
 
 Releasing: bump `__version__`, head the `CHANGELOG.md` section with the version, push, then publish a GitHub release whose tag is that version (`2.0.0`, no `v` needed). `.github/workflows/publish.yml` then builds, tests the wheel and uploads to PyPI through trusted publishing (no token; the `pypi` environment and the publisher entry on PyPI must exist). It refuses a tag that differs from `__version__`.
 
 ## Architecture
 
-There are two stages. They can be chained in memory or through a text file: `pyMV2H.compare()` (in `pyMV2H/__init__.py`, with lazy imports so that `import pyMV2H` stays light) and the CLI accept a MIDI file, a text file or a `Music` for each piece. `Music.from_file` sniffs the `MThd` header and goes through `Music.from_midi` → `BaseConverter.to_music()`, which must stay equal to writing the text file and reading it back (same rounding; `tests/test_midi_shortcut.py` checks it for every fixture). The text file remains as a cache for pieces compared many times.
+There are two stages. They can be chained in memory or through a text file: `pyMV2H.compare()` and `pyMV2H.note_f1()` (in `pyMV2H/__init__.py`) and the CLI accept a MIDI file, a text file or a `Music` for each piece. `Music.from_file` sniffs the `MThd` header and goes through `Music.from_midi` → `BaseConverter.to_music()`, which must stay equal to writing the text file and reading it back (same rounding; `tests/test_midi_shortcut.py` checks it for every fixture). The text file remains as a cache for pieces compared many times.
 
-1. **Convert** (`converter/`): `MidiConverter` reads a MIDI file with `mido` (the only MIDI dependency) and writes the MV2H text format. `get_notes` pairs note-ons with note-offs track by track and converts ticks to seconds through the file's tempo map; it reproduces what `pretty_midi` returned (same float arithmetic, same voice numbering: one voice per program/channel/track in order of first note), which was checked note for note on random files when `pretty_midi` was dropped, so change it with care. The tempo, time signature, key signatures and length come from one pass over mido's merged events. `BaseConverter.convert_file` owns the output format; a new input format (MusicXML is on the README's to-do list) subclasses it and implements the `get_*` methods.
-2. **Score** (`utils/music.py`, `metrics/`): `Music.from_file` parses that text format into a complete `Music`, and `metrics/mv2h.py::mv2h(reference, transcription)` computes the five sub-scores and returns an `MV2H` object (`utils/mv2h.py`).
+1. **Convert** (`converter/`): `MidiConverter` reads a MIDI file with `mido` (the only runtime dependency) and writes the MV2H text format. `get_notes` pairs note-ons with note-offs track by track and converts ticks to seconds through the file's tempo map; it reproduces what `pretty_midi` returned (same float arithmetic, same voice numbering: one voice per program/channel/track in order of first note), which was checked note for note on random files when `pretty_midi` was dropped, so change it with care. The tempo, time signature, key signatures and length come from one pass over mido's merged events (`MidiMeta`). `BaseConverter.convert_file` owns the output format; a new input format subclasses it and implements the `get_*` methods.
+2. **Score** (`utils/music.py`, `metrics/`): `Music.from_file` parses the text format into a complete `Music`, and `metrics/mv2h.py::mv2h(reference, transcription)` computes the five sub-scores and returns an `MV2H` object (`utils/mv2h.py`).
 
 The text format, one record per line, all times in integer milliseconds:
 
 ```
-Note <pitch> <on> <on_val> <off_val> <voice>
+Note <pitch> <onset> <score_onset> <score_offset> <voice>
 Tatum <time>
 Hierarchy <beats_per_bar>,<sub_beats_per_beat> <tatums_per_sub_beat> a=<anacrusis_length> [<time>]
 Key <tonic 0-11> <Maj|Min> [<time>]
 ```
 
-These map to the `NamedTuple` classes in `utils/types.py` (`Note`, `Tatum`, `Hierarchy`, `Key`), which are the data model everywhere; they are hashable on purpose (notes are dict keys in the match tables).
+These map to the `NamedTuple` classes in `utils/types.py` (`Note`, `Tatum`, `Hierarchy`, `Key`), which are the data model everywhere; they are hashable on purpose. The public names are re-exported lazily from the top-level package through a module `__getattr__` (`_EXPORTS` in `__init__.py`), so `import pyMV2H` and the CLI load neither `mido` nor the metrics until they are used; a test asserts that. Add new public names to `_EXPORTS`.
 
 How the pieces of the score fit together:
 
-- `Music` is built once and then only read: its constructor sorts the notes, keeps one key, tatum and hierarchy per time (the last one wins, as in Java), splits the notes into `Voice`s and links each voice's `NoteCluster`s (notes sharing onset and offset) to the clusters that follow them. The metrics do not modify it.
-- `mv2h()` calls the five metrics in `metrics/` (`multi_pitch`, `voice`, `meter`, `note_value`, `harmony`). `note_value_score` depends on the note matches returned by `multi_pitch_accuracy` and `voice_score`, so those two run first and also return their matches. The metrics return raw scores; `MV2H` applies the `MV2HWeights`.
-- **Note matching** (`utils/matches.py::match_notes`) is the base of multi-pitch, voice and note value. The argument order everywhere is ground truth (`p_`, "provided") first, transcription (`t_`) second. It has two modes. Onset only (the default, and the only one `mv2h()` uses): each transcription note takes the first free ground-truth note of its pitch within `onset_tolerance`, in order, exactly as the Java does; which note pairs with which matters downstream, so do not replace it with another matching. With `offset_tolerance` (an option of `multi_pitch_accuracy` only): the offsets must agree too, and a maximum bipartite matching is used because first-free can then miss matches. Both modes give the same F1, precision and recall as `mir_eval.transcription.precision_recall_f1_overlap` (with `offset_ratio=None`, or `offset_ratio=0, offset_min_tolerance=<tolerance>`), which is a good oracle if this is touched. True positives are counted from the list of matches, not from the `dict` keyed by note, in which equal notes collapse.
-- `MV2H` holds the sub-scores and the weights; `.mv2h` is the weighted mean. It is ordered (overall score, then multi-pitch, voice, meter, value, harmony as tie-breakers). Its `__str__` is the CLI output.
-- Matching tolerances (`ONSET_DELTA` 50 ms, `DURATION_DELTA` 100 ms, `GROUPING_EPSILON` 50 ms) are module constants in `utils/algorithm_config.py`.
-- The CLI (`cli.py`) is an `argparse` parser with one sub-parser and one function per subcommand; the heavy imports happen inside those functions.
+- The argument order everywhere is reference (ground truth) first, transcription second.
+- `Music` is built once and then only read: its constructor sorts the notes, keeps one key, tatum and hierarchy per time (the last one wins, as in Java), splits the notes into `Voice`s and links each voice's `NoteCluster`s (notes sharing score onset and score offset) to the clusters that follow them. The metrics do not modify it.
+- `mv2h()` calls the five metrics in `metrics/` (`multi_pitch`, `voice`, `meter`, `note_value`, `harmony`). `voice_score` returns the (transcription note, reference note) pairs whose voice connections were right, and `note_value_score` is computed on those pairs. The metrics return raw scores; `MV2H` applies the `MV2HWeights`.
+- **Note matching** (`utils/matches.py::match_notes`) is the base of multi-pitch, voice and note value. It has two modes. Onset only (the default, and the only one `mv2h()` uses): each transcription note takes the first free reference note of its pitch within `onset_tolerance`, in order, exactly as the Java does; which note pairs with which matters downstream, so do not replace it with another matching. With `offset_tolerance` (an option of `multi_pitch_accuracy` / `note_f1` / `pyMV2H f1` only): the offsets must agree too, and a maximum bipartite matching is used because first-free can then miss matches.
+- **Equal notes are distinct notes.** Two notes with the same pitch, times and voice are two notes, as in Java, where notes are compared by identity. Count matches from the list `match_notes` returns and look partners up by `id()` (as `voice_score` does), never through a `dict` keyed by the note, in which they collapse.
+- `MV2H` holds the sub-scores and the weights; `.mv2h` is the weighted mean. Its `__str__` is the CLI output.
+- Matching tolerances (`ONSET_DELTA` 50 ms, `DURATION_DELTA` 100 ms, `GROUPING_EPSILON` 50 ms) live in `utils/algorithm_config.py` and are read from that module at call time, so they can be changed at runtime; never `from ... import ONSET_DELTA`, which would freeze the value.
+- The CLI (`cli.py`) is an `argparse` parser with one sub-parser and one function per subcommand; the heavy imports happen inside those functions. `_run` handles both two files and two folders (pieces paired by file name without extension, text file preferred over MIDI for the same piece).
 
 ## Things to know before changing behaviour
 
-- **The Java implementation is the oracle.** `tests/input_files/output_java/output_test_cases.txt` holds command lines plus the exact numbers the original Java tool printed; `test_mv2h_output_from_python_and_java_should_be_equal` runs each through the `pyMV2H` CLI and compares the printed values as *strings*. Any change to a metric, to float arithmetic order (e.g. how `harmony_score` sums its overlaps), or to the `MV2H.__str__` layout (`Name: value` lines) can break parity. New cases are added to that file, blank-line separated, with `${TRANSCRIPTION_DIR}` standing for `tests/input_files/transcription_files`. The eight Bach cases were produced by Java with its `-a` (alignment) option; they are kept without it because those files are already on the same clock and the numbers are identical.
-- **Known differences from the Java source** that were left alone: `harmony_score` divides by the piece duration where Java subtracts the time of the first key; a piece without a `Hierarchy` line gets no groupings where Java assumes 4/4. The converted fixtures in `tests/input_files/transcription_files` came from the Java converter; `MidiConverter` reproduces 9 of the 11 exactly (it copies Java's "1/1 at tick 0 means 4/4" rule and its half-up rounding), and the two Bach-italian-concerto files differ in 16 lines (times 1 ms apart, one zero-length note).
-- **The hot paths rely on sorted data.** `match_note_list` indexes notes by pitch, `Voice.create_connections` and `meter_score` use `bisect` on clusters sorted by onset and groupings sorted by end time. They replaced quadratic scans; keep the "first free match in order" semantics if you touch them, since the scores depend on it.
-- **Metrics are deliberately not memoised.** `multi_pitch_accuracy` and `voice_score` used to be `lru_cache`d, which returned stale scores and skipped the `export_details_in_file` CSV (per-note `prefix,pitch,on_val,off_val,tp|fp|fn`, opened in append mode) on a repeated call.
-- **Tolerances are imported by value.** `utils/matches.py`, `metrics/meter.py` and `metrics/note_value.py` do `from ...algorithm_config import ONSET_DELTA` (etc.), so reassigning those on the `algorithm_config` module at runtime has no effect.
-- **No alignment.** Both pieces must be on the same clock. The DTW alignment of the original (`-a`, `-p`) was ported and then removed in 3.0 at the owner's request: it enumerated every minimum-cost path and could run practically forever, and the Java README itself recommends an external aligner (Parangonar). Do not bring it back; the owner only compares MIDI files that are already aligned.
-- **Known scope limits (from the README):** a single tempo and a single time signature are assumed (the converter uses the last `set_tempo` and the first `time_signature` it sees), and chords are not supported, so the harmony score only reflects key and is 0 when the reference has no `Key` line.
+- **There are two oracles, and both are tests.**
+  - *The Java implementation*, for all five scores: `tests/test_java_parity.py` reads `tests/input_files/output_java/*.txt`, which hold command lines plus the numbers the Java tool printed. `output_test_cases.txt` is real pieces (compared as strings through the CLI); `generated_test_cases.txt` is 36 pairs of small generated pieces covering several keys, a late first key, an anacrusis, a change of meter, no keys / meter / tatums and repeated notes (compared to 1e-12). The README in that folder says how to build the Java tool and regenerate. Java 17 was available at `/usr/bin/java` on the owner's machine.
+  - *`mir_eval`*, for the note F1: `tests/test_mir_eval_parity.py` requires F1, precision and recall equal to `mir_eval.transcription.precision_recall_f1_overlap` (`offset_ratio=None`, or `offset_ratio=0, offset_min_tolerance=<tolerance>`) on every fixture pair and on random pieces. The owner trusts `mir_eval` over Java for F1.
+- **Where Java and this port still differ, on purpose.** When a note's onset differs from its score onset (never the case for converted MIDI), Java's multi-pitch can be lower: it stops searching for a match early, assuming notes are ordered by onset, and misses some. This port finds them and agrees with `mir_eval`. For MIDI-style data the two agreed on all 121 fixture pairs and 840 generated pairs. In the converter, 9 of the 11 MIDI fixtures convert to exactly Java's lines; the two Bach-italian-concerto files differ in 16 lines (times 1 ms apart, one zero-length note, the last tatum).
+- **Float arithmetic order matters** for parity in the last digits (e.g. how `harmony_score` sums its overlaps, how `voice_score` accumulates its counts).
+- **The hot paths rely on sorted data.** `match_notes` indexes notes by pitch, and `Voice.create_connections` and `meter_score` use `bisect` on clusters sorted by onset and groupings sorted by end time. They replaced quadratic scans; keep the "first free match in order" semantics if you touch them, since the scores depend on it.
+- **Metrics are deliberately not memoised.** `multi_pitch_accuracy` and `voice_score` used to be `lru_cache`d, which returned stale scores and skipped the `export_details_in_file` CSV (per-note `prefix,pitch,score_onset,score_offset,tp|fp|fn`, opened in append mode) on a repeated call.
+- **No alignment.** Both pieces must be on the same clock. The DTW alignment of the original (`-a`, `-p`) was ported and then removed in 3.0 at the owner's request: it enumerated every minimum-cost path and could run practically forever, and the Java README itself recommends an external aligner (Parangonar). Do not bring it back.
+- **Known scope limits:** a single tempo and a single time signature are assumed by the converter (the last `set_tempo` and the first `time_signature` it sees; a `1/1` at tick 0 is MuseScore's "no time signature" and is read as 4/4, as Java does), and chords are not supported, so the harmony score only reflects key and is 0 when the reference has no `Key` line.
 - `local.py` is just a shim that calls `main()` so the CLI can be run from a checkout without installing.

@@ -1,13 +1,56 @@
 
 ## Unreleased
 
+This version removes the alignment and renames part of the python API (see "Breaking changes").
+
 ### Breaking changes
 
 * The alignment of a transcription which is not on the clock of its reference is removed: it tried every possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner (like [Parangonar](https://github.com/sildater/parangonar)) instead. Align the files before comparing them. What is gone:
   * The `-a` and `-p` options of `pyMV2H compare_files`;
   * The `align` parameter of `pyMV2H.compare`;
   * `pyMV2H.utils.align_files`, `pyMV2H.utils.alignment_node` and `pyMV2H.utils.convert_time`, `Music.align`, `Music.get_notes_grouped_by_onset` and `algorithm_config.NON_ALIGNMENT_PENALTY`;
-* `tqdm` is no longer a dependency: `mido` is the only one.
+* `tqdm` is no longer a dependency: `mido` is the only one;
+* Names:
+  * `Note`: `on`, `on_val` and `off_val` are now `onset`, `score_onset` and `score_offset`;
+  * `Hierarchy`: `bpb`, `sbpb`, `tpsb` and `al` are now `beats_per_bar`, `sub_beats_per_beat`, `tatums_per_sub_beat` and `anacrusis_length`;
+  * The arguments `p_music`, `t_music`, `p_notes` and `t_notes` are now `reference`, `transcription`, `reference_notes` and `transcription_notes` (the reference is still the first one);
+  * The last argument of `Music` is `hierarchies`;
+  * The text format of the files does not change;
+* `voice_score(..., return_match_mapping=True)` returns pairs (transcription note, reference note), and `note_value_score` takes them as its only optional argument;
+* `pyMV2H.utils.matches.match_note_list` is removed: use `match_notes`;
+* The text of a result (`str(result)`, what the command line prints) has no blank line before it.
+
+### New
+
+* The main names can be imported from the package: `from pyMV2H import Music, mv2h, multi_pitch_accuracy, Note, Key, Tatum, Hierarchy, MV2HWeights, MV2H, MidiConverter`;
+* `pyMV2H.note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=None)`: the F1 score, precision and recall of the notes, straight from MIDI files, converted files or `Music`;
+* Command line:
+  * New `pyMV2H f1` command, with `--onset-tolerance` and `--offset-tolerance`;
+  * `--json` prints the scores as JSON;
+  * `-g` and `-t` can be two folders: each piece is compared with the file of the same name, and the scores of each piece are printed with their mean;
+* The tolerances of `pyMV2H.utils.algorithm_config` can be changed: they are read when a score is computed (changing them did nothing before);
+* The package has type hints (`py.typed`).
+
+### Fixes
+
+The scores were compared with the original Java implementation on many generated pieces, which found these differences:
+
+* Harmony:
+  * The score is the share of the time from the first key of the reference to the end of the piece. It was the share of the whole piece, so a piece whose first key is not at time 0 could not reach 1;
+  * Relative keys (0.3) were only recognized in one direction, and a wrong pair of keys was taken as relative;
+  * A piece with keys and no notes raised `ZeroDivisionError`;
+* Meter: a piece without `Hierarchy` line, or before its first one, is in 4/4 as in the original. It had no meter at all, and a meter score of 0;
+* Voice and note value:
+  * Two equal notes (same pitch, times and voice) were counted as one;
+  * The notes of a voice are grouped by their onset in the score, not by their performed onset (they are the same in a converted MIDI file).
+
+Nothing changes for a pair of converted MIDI files with one key and one time signature from the start: the scores of all the test files are the same.
+
+### Tests
+
+* The scores are checked against the Java implementation on 36 more cases, with pieces generated to have what the real test files do not (several keys, an anacrusis, changes of meter, repeated notes...);
+* The F1 score of the notes is checked against [mir_eval](https://github.com/mir-evaluation/mir_eval), with and without the offsets;
+* The CI also runs flake8 and mypy, and requires a test coverage of 95%.
 
 ## 2.1 - Straight from MIDI
 

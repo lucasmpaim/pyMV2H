@@ -1,6 +1,7 @@
 
 [![tests](https://github.com/lucasmpaim/pyMV2H/actions/workflows/python-package.yml/badge.svg)](https://github.com/lucasmpaim/pyMV2H/actions/workflows/python-package.yml)
 [![PyPI version](https://img.shields.io/pypi/v/pyMV2H.svg)](https://pypi.org/project/pyMV2H/)
+![Python versions](https://img.shields.io/pypi/pyversions/pyMV2H.svg)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 # pyMV2H
@@ -13,11 +14,14 @@ MV2H compares a transcription with its reference and gives five scores between 0
 
 | score | what it measures |
 |---|---|
-| **M**ulti-pitch | The notes: right pitch at the right time |
+| **M**ulti-pitch | The notes: right pitch at the right time. It is the F1 score of the notes |
 | **V**oice | The separation of the notes in voices |
 | Meter | The metrical structure: bars, beats and sub beats |
 | Note **V**alue | The duration of the notes |
 | **H**armony | The key |
+
+The scores are tested against the original implementation, and the F1 score of the notes against
+[mir_eval](https://github.com/mir-evaluation/mir_eval) too.
 
 # Install
 
@@ -25,30 +29,135 @@ MV2H compares a transcription with its reference and gives five scores between 0
 pip install pyMV2H
 ```
 
-Python 3.10 or newer is required.
+Python 3.10 or newer is required. The only dependency is [mido](https://github.com/mido/mido), to read MIDI files.
 
-> Coming from 1.x? The python API changed in 2.0 (the command line did not): see the "Breaking changes" of the [changelog](CHANGELOG.md).
+> Coming from an older version? The python API changed in 2.0 and in 3.0: see the "Breaking changes" of the
+> [changelog](CHANGELOG.md).
 
 # Usage
+
+## Using by python code
+
+```python
+import pyMV2H
+
+result = pyMV2H.compare('reference.mid', 'transcription.mid')
+print(result)       # every score
+print(result.mv2h)  # only the average
+```
+
+The result has each score as a property: `multi_pitch`, `voice`, `meter`, `note_value`, `harmony` and `mv2h`.
+
+To give a different weight to each score in the average:
+
+```python
+from pyMV2H import MV2HWeights
+
+result = pyMV2H.compare('reference.mid', 'transcription.mid', weights=MV2HWeights(multi_pitch=2., harmonic=0.))
+```
+
+### The F1 score of the notes
+
+`note_f1` gives the F1 score of the notes, with its precision and recall. A transcribed note is right when the
+reference has a note of the same pitch which starts within 50 ms of it:
+
+```python
+f1, precision, recall = pyMV2H.note_f1('reference.mid', 'transcription.mid')
+```
+
+This is the Multi-pitch score of MV2H, which does not compare the end of the notes (the note value score does
+that). To also require that a note ends within some time of the reference note, give an `offset_tolerance`;
+the tolerance of the onset can be changed too. Both are in milliseconds:
+
+```python
+# Right pitch, start within 50 ms and end within 50 ms
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_tolerance=50)
+print(score.f1, score.precision, score.recall)
+
+# Stricter start, looser end
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30, offset_tolerance=100)
+```
+
+These tolerances only change `note_f1`: `compare` always gives the MV2H as it is defined.
+
+### Reading a piece once
+
+`compare` and `note_f1` take each piece as a MIDI file, as a converted text file or as a `Music`, which is a
+piece which was already read. When the same piece is compared many times, read it once:
+
+```python
+from pyMV2H import Music
+
+reference = Music.from_file('reference.mid')
+for transcription_file in transcription_files:
+    print(pyMV2H.compare(reference, transcription_file).mv2h)
+```
+
+To keep the converted piece between runs, write it to a text file, which is read about ten times faster than
+the MIDI file:
+
+```python
+from pyMV2H import MidiConverter, Music
+
+MidiConverter(file='reference.mid', output='reference.txt').convert_file()
+reference = Music.from_file('reference.txt')
+```
+
+A `Music` can also be created from values, without a file:
+
+```python
+from pyMV2H import Key, Music, Note
+
+# Note(pitch, onset, onset in the score, offset in the score, voice), with the times in milliseconds
+music = Music(tatums=[], keys=[Key(0, True)], notes=[Note(60, 0, 0, 500, 0)], hierarchies=[])
+```
+
+### Which notes are right and which are wrong
+
+`multi_pitch_accuracy`, the function behind `note_f1`, can write its decision for each note in a csv file, to
+plot which notes a model gets right (`tp`), misses (`fn`) or invents (`fp`):
+
+```python
+from pyMV2H import Music, multi_pitch_accuracy
+
+reference = Music.from_file('reference.mid')
+transcription = Music.from_file('transcription.mid')
+
+multi_pitch_accuracy(
+    reference.notes,
+    transcription.notes,
+    details_line_prefix='my-piece',
+    export_details_in_file='details.csv',
+)
+```
+
+Each call adds one line for each note to the file: `prefix,pitch,onset,offset,tp|fn|fp`, like `my-piece,49,0,1999,tp`.
 
 ## Using by shell
 
 ```shell
-# Compare a transcription with its reference, straight from the MIDI files
-pyMV2H compare_files -g <reference_file> -t <transcription_file>
+# The MV2H of a transcription against its reference
+pyMV2H compare_files -g <reference> -t <transcription> [--json]
+
+# The F1 score, precision and recall of its notes
+pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--json]
+
+# Convert a MIDI file to a text file, which is read faster
+pyMV2H midi_converter -i <midi_file> -o <output_file>
 
 pyMV2H --help
 pyMV2H --version
 ```
 
-Options of `compare_files`:
-
 | option | meaning |
 |---|---|
-| `-g <reference_file>` | The reference (ground truth): a MIDI file, or a converted text file |
-| `-t <transcription_file>` | The transcription: a MIDI file, or a converted text file |
+| `-g <reference>` | The reference (ground truth): a MIDI file or a converted text file, or a folder of them |
+| `-t <transcription>` | The transcription: a file, or a folder with files of the same names |
+| `--json` | Print the scores as JSON |
+| `--onset-tolerance <ms>` | `f1`: how far the start of a note can be from the reference (default: 50) |
+| `--offset-tolerance <ms>` | `f1`: how far the end of a note can be from the reference (default: the ends are not compared) |
 
-Example:
+Two files:
 
 ```shell
 pyMV2H compare_files -g reference.mid -t transcription.mid
@@ -64,134 +173,66 @@ MV2H:           0.9760200037443838
 WEIGHTS:        MV2HWeights(multi_pitch=1.0, voice=1.0, metrical=1.0, note_value=1.0, harmonic=1.0)
 ```
 
-A MIDI file is converted each time it is compared. To compare the same file many times (a reference against
-many transcriptions, for example), convert it once to a text file and compare that one, which is read faster:
+```shell
+pyMV2H f1 -g reference.mid -t transcription.mid --offset-tolerance 50
+```
+
+```
+F1:         0.8729458917835671
+Precision:  0.8782258064516129
+Recall:     0.8677290836653386
+```
+
+Two folders: each piece of the reference folder is compared with the file of the same name of the
+transcription folder (`references/song.mid` with `transcriptions/song.mid`, or with `transcriptions/song.txt`).
+The scores of each piece are printed with their mean, as a table or, with `--json`, as JSON:
 
 ```shell
-pyMV2H midi_converter -i reference.mid -o reference.txt
-pyMV2H compare_files -g reference.txt -t transcription.mid
+pyMV2H compare_files -g references/ -t transcriptions/
 ```
 
-## Using by python code
-
-```python
-import pyMV2H
-
-result = pyMV2H.compare('reference.mid', 'transcription.mid')
-print(result)       # every score, as the shell prints
-print(result.mv2h)  # only the average
+```
+      Multi-pitch       Voice       Meter       Value     Harmony        MV2H
+other      0.7116      0.9220      1.0000      0.9423      1.0000      0.9152
+song       0.9018      0.9825      1.0000      0.9958      1.0000      0.9760
+mean       0.8067      0.9522      1.0000      0.9691      1.0000      0.9456
 ```
 
-The result has each score as a property: `multi_pitch`, `voice`, `meter`, `note_value`, `harmony` and `mv2h`.
+## The two pieces must be on the same clock
 
-`compare` takes each piece as a MIDI file, as a converted text file or as a `Music`.
+A note of the transcription is compared with the notes of the reference which sound at the same time (within
+50 ms), so both files must have the same tempo and start at the same time, as the output of a transcription
+model for a recording and the reference of that recording have.
 
-To give a different weight to each score in the average:
-
-```python
-from pyMV2H.utils.types import MV2HWeights
-
-result = pyMV2H.compare('reference.mid', 'transcription.mid', weights=MV2HWeights(multi_pitch=2., harmonic=0.))
-```
-
-### Reading a piece once
-
-A `Music` is a piece which was already read. When the same piece is compared many times, read it once:
-
-```python
-from pyMV2H.utils.music import Music
-
-reference = Music.from_file('reference.mid')  # a MIDI file or a converted text file
-for transcription_file in transcription_files:
-    print(pyMV2H.compare(reference, transcription_file).mv2h)
-```
-
-To keep the converted piece between runs, write it to a text file, which is read faster than the MIDI file:
-
-```python
-from pyMV2H.converter.midi_converter import MidiConverter
-
-MidiConverter(file='reference.mid', output='reference.txt').convert_file()
-reference = Music.from_file('reference.txt')
-```
-
-The function behind `compare` can also be called with two `Music`:
-
-```python
-from pyMV2H.metrics.mv2h import mv2h
-
-result = mv2h(reference, transcription)
-```
-
-A `Music` can also be created from values, without a file:
-
-```python
-from pyMV2H.utils.music import Music
-from pyMV2H.utils.types import Note, Key
-
-# Note(pitch, onset, score onset, score offset, voice), with the times in milliseconds
-music = Music(tatums=[], keys=[Key(0, True)], notes=[Note(60, 0, 0, 500, 0)], hierarchy=[])
-```
-
-### The F1 score of the notes
-
-`multi_pitch_accuracy` is the F1 score of the notes, the Multi-pitch score of MV2H: a transcribed note is right
-when the reference has a note of the same pitch which starts within 50 ms of it.
-
-```python
-from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
-from pyMV2H.utils.music import Music
-
-reference = Music.from_file('reference.mid')
-transcription = Music.from_file('transcription.mid')
-
-f1 = multi_pitch_accuracy(reference.notes, transcription.notes)
-f1, precision, recall = multi_pitch_accuracy(reference.notes, transcription.notes, return_f1_detail=True)
-```
-
-The reference comes first. By default the end of the notes is not compared (in MV2H the note value score does
-that). To also require that a note ends within some time of the reference note, give an `offset_tolerance`;
-the tolerance of the onset can be changed too. Both are in milliseconds:
-
-```python
-# Right pitch, start within 50 ms and end within 50 ms
-f1 = multi_pitch_accuracy(reference.notes, transcription.notes, offset_tolerance=50)
-
-# Stricter start, looser end
-f1 = multi_pitch_accuracy(reference.notes, transcription.notes, onset_tolerance=30, offset_tolerance=100)
-```
-
-These parameters only change this function: `compare`, `mv2h` and the command line always use the definition of MV2H.
-
-### Which notes are right and which are wrong
-
-`multi_pitch_accuracy` can write its decision for each note in a csv file, to plot which notes a model gets right (`tp`), misses (`fn`) or invents (`fp`):
-
-```python
-from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
-
-multi_pitch_accuracy(
-    reference.notes,
-    transcription.notes,
-    details_line_prefix='my-piece',
-    export_details_in_file='details.csv',
-)
-```
-
-Each call adds one line for each note to the file: `prefix,pitch,onset,offset,tp|fn|fp`, like `my-piece,49,0,1999,tp`.
+pyMV2H does not align a transcription which is on another clock (a score against a performance, for example).
+Up to version 2.1 it had the `-a` option of the original MV2H for that, which was removed in 3.0: it tries every
+possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner
+instead, such as [Parangonar](https://github.com/sildater/parangonar). Align the files first, then compare them.
 
 ## The text format
 
 The text files, which a MIDI file is converted to, have one item in each line, with the times in milliseconds:
 
 ```
-Note <pitch> <onset> <score onset> <score offset> <voice>
+Note <pitch> <onset> <onset in the score> <offset in the score> <voice>
 Tatum <time>
 Hierarchy <beats per bar>,<sub beats per beat> <tatums per sub beat> a=<anacrusis length> <time>
 Key <tonic, from 0 (C) to 11 (B)> <Maj|Min> <time>
 ```
 
 It is the format of the original MV2H, so the files of both can be used with each other.
+
+## The tolerances
+
+MV2H compares times with fixed tolerances: 50 ms for the onset of a note and for the start and the end of a
+beat or a bar, and 100 ms for the duration of a note. They can be changed, for every score, but then the result
+is not the MV2H other people report:
+
+```python
+from pyMV2H.utils import algorithm_config
+
+algorithm_config.ONSET_DELTA = 30
+```
 
 # Citation
 Please, cite the original article:
@@ -216,24 +257,17 @@ For convenience at this point, python version doesn't include support for multi-
 
 So, when a MIDI file is converted, one tempo and one time signature are used for the whole file, and the harmony score only compares the key.
 
-## The two pieces must be on the same clock
-
-A note of the transcription is compared with the notes of the reference which sound at the same time (within
-50 ms), so both files must have the same tempo and start at the same time, as the output of a transcription
-model for a recording and the reference of that recording have.
-
-pyMV2H does not align a transcription which is on another clock (a score against a performance, for example).
-Up to version 2.1 it had the `-a` option of the original MV2H for that, which was removed in 3.0: it tries every
-possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner
-instead, such as [Parangonar](https://github.com/sildater/parangonar). Align the files first, then compare them.
-
 # Development
 
 ```shell
-pip install -e '.[test]'
+pip install -e '.[test,lint]'
 pytest
+flake8 .
+mypy
 ```
 
-Some tests compare the scores with the ones of the original Java implementation, which are in `tests/input_files/output_java/output_test_cases.txt`.
+The scores are compared with the ones of the original Java implementation, which are in
+`tests/input_files/output_java` (its README says how they were computed), and the F1 score of the notes with
+the one of mir_eval.
 
 To release a version: change `__version__` in `pyMV2H/__init__.py`, add it to the [changelog](CHANGELOG.md) and publish a GitHub release with the version as its tag. A workflow then publishes it to PyPI.
