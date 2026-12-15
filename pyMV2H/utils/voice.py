@@ -30,7 +30,7 @@ class Voice:
 
     def __init__(self):
         self.notes = list()
-        # The clusters by (onset time, offset time)
+        # The clusters by (onset time, offset time) in the score
         self.note_clusters = dict()
         self._connections_created = False
 
@@ -64,14 +64,14 @@ class Voice:
         self._connections_created = True
 
     def get_cluster(self, note: Note) -> Optional[NoteCluster]:
-        cluster = self.note_clusters.get((note.on, note.off_val))
+        cluster = self.note_clusters.get((note.on_val, note.off_val))
         if cluster is not None and note in cluster.notes:
             return cluster
         return None
 
     def add_note(self, note: Note):
         self.notes.append(note)
-        key = (note.on, note.off_val)
+        key = (note.on_val, note.off_val)
         cluster = self.note_clusters.get(key)
         if cluster is None:
             cluster = self.note_clusters[key] = NoteCluster(*key)
