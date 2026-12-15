@@ -10,6 +10,10 @@ def harmony_score(p_music: Music, t_music: Music):
         return 0.
 
     duration = p_music.duration
+    # The time from the first key of the ground truth to the end of the piece: what comes before has no key
+    total_duration = duration - p_music.keys[0].time
+    if total_duration <= 0:
+        return 0.
     # The time for which each key score occurs
     time_by_score = defaultdict(int)
 
@@ -20,7 +24,7 @@ def harmony_score(p_music: Music, t_music: Music):
                 time_by_score[_get_key_score(p_key, t_key)] += overlap
 
     weighted_correct_duration = sum(score * time for score, time in time_by_score.items())
-    return weighted_correct_duration / duration
+    return weighted_correct_duration / total_duration
 
 
 def _key_spans(keys: list, duration) -> list:
@@ -53,9 +57,11 @@ def _get_key_score(p_note: Key, t_note: Key) -> float:
     if p_note.is_major == t_note.is_major and p_note.tonic == (t_note.tonic + 5) % 12:
         return 0.5
 
-    # Relative major or minor
-    if p_note.is_major != t_note.is_major and p_note.tonic == (t_note.tonic + 3) % 12:
-        return 0.3
+    # Relative major or minor: the tonic of the major key is a minor third above the one of the minor key
+    if p_note.is_major != t_note.is_major:
+        major, minor = (p_note, t_note) if p_note.is_major else (t_note, p_note)
+        if major.tonic == (minor.tonic + 3) % 12:
+            return 0.3
 
     # parallel major or minor
     if p_note.tonic == t_note.tonic and p_note.is_major != t_note.is_major:
