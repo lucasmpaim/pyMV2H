@@ -41,3 +41,20 @@ class TestGroupings(TestCase):
     def test_same_meter_is_a_perfect_match(self):
         music = _music([Hierarchy(2, 2, 1, 1, 0)], 10)
         self.assertEqual(meter_score(music, _music([Hierarchy(2, 2, 1, 1, 0)], 10)), 1.)
+
+    def test_without_hierarchy_the_meter_is_four_four(self):
+        # 4 beats of 2 sub beats of 4 tatums: 32 tatums in a bar
+        groupings = _get_groupings(_music([], 65))
+        sub_beats = [Grouping(400 * i, 400 * (i + 1)) for i in range(16)]
+        beats = [Grouping(800 * i, 800 * (i + 1)) for i in range(8)]
+        bars = [Grouping(0, 3200), Grouping(3200, 6400)]
+        self.assertCountEqual(groupings, sub_beats + beats + bars)
+
+    def test_four_four_until_the_first_hierarchy(self):
+        # 3 beats of 1 tatum from 3200 ms on
+        groupings = _get_groupings(_music([Hierarchy(3, 1, 1, 0, 3200)], 36))
+        self.assertIn(Grouping(0, 3200), groupings)
+        self.assertIn(Grouping(3200, 3500), groupings)
+
+    def test_no_tatums(self):
+        self.assertEqual(_get_groupings(_music([Hierarchy(4, 2, 1, 0, 0)], 0)), [])

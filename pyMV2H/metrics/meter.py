@@ -4,7 +4,9 @@ from .f1 import f1_score
 from pyMV2H.utils.music import Music
 from ..utils.algorithm_config import GROUPING_EPSILON
 from ..utils.matches import grouping_match
-from ..utils.types import Grouping
+from ..utils.types import Grouping, Hierarchy
+
+DEFAULT_HIERARCHY = Hierarchy(4, 2, 4, 0, 0)
 
 
 def meter_score(p_music: Music, t_music: Music):
@@ -37,8 +39,11 @@ def _get_groupings(music: Music) -> list:
     The sub beats, beats and bars of a piece: a Grouping from each tatum which starts one to the next.
     """
     tatums, hierarchies = music.tatums, music.hierarchies
-    if len(tatums) == 0 or len(hierarchies) == 0:
+    if len(tatums) == 0:
         return list()
+    if len(hierarchies) == 0 or hierarchies[0].time != 0:
+        # Until a hierarchy is given the meter is 4/4 with 4 tatums in each sub beat, as in the original MV2H
+        hierarchies = [DEFAULT_HIERARCHY] + hierarchies
 
     groups = list()
     # The time the current sub beat, beat and bar started at
