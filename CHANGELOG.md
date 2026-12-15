@@ -1,5 +1,5 @@
 
-## Unreleased
+## 2.5 - To the last bit
 
 Which notes are right is now decided exactly as [mir_eval](https://github.com/mir-evaluation/mir_eval) decides it, everywhere in the library. On real recordings (5 models, 33 pieces), 35 of 165 comparisons had another number of right notes than mir_eval with pretty_midi; they are now all equal, for the F1 with and without the offsets and for the Multi-pitch score of MV2H. mir_eval is the reference for the notes: where the original MV2H does something else, it is the original which is not followed.
 

@@ -8,7 +8,7 @@ pyMV2H: the MV2H metric for automatic music transcription.
 """
 import importlib
 
-__version__ = '2.4.0'
+__version__ = '2.5.0'
 
 # The public names and the module each one lives in. They are imported when they are first used,
 # so that `import pyMV2H` (and the command line) only loads what it needs.
