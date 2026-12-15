@@ -46,10 +46,13 @@ class Music:
         )
 
     @classmethod
-    def from_file(cls, file_name):
+    def from_file(cls, file_name, round_times: bool = True):
         """
         Read a file in the MV2H text format, as written by the converters, or a MIDI file.
         In a text file, the lines which are not a Note, a Tatum, a Key or a Hierarchy are ignored.
+
+        :param round_times: for a MIDI file, round the times of the notes to whole milliseconds: see from_midi.
+         The times of a text file are whole milliseconds already.
 
         A MIDI file is converted each time it is read. To compare the same file many times it is faster
         to convert it once (`pyMV2H midi_converter`, or MidiConverter.convert_file) and read the text file.
@@ -57,7 +60,7 @@ class Music:
         with open(file_name, 'rb') as file:
             # Every MIDI file starts with these four bytes
             if file.read(4) == b'MThd':
-                return cls.from_midi(file_name)
+                return cls.from_midi(file_name, round_times)
 
         tatums, keys, notes, hierarchies = list(), list(), list(), list()
 
@@ -85,14 +88,19 @@ class Music:
         return music
 
     @classmethod
-    def from_midi(cls, file_name):
+    def from_midi(cls, file_name, round_times: bool = True):
         """
         Convert a MIDI file, without writing the converted file.
+
+        :param round_times: round the times of the notes to whole milliseconds, as in a converted file
+         and in the original MV2H. Without it the notes have the exact times of the MIDI file, the ones
+         pretty_midi gives: that is what the F1 score of the notes needs to be the one of mir_eval, for
+         which a note 50.4 ms away from its reference is wrong, and not a note 50 ms away after rounding.
         """
         # Imported here: reading MIDI is not needed for the text files
         from pyMV2H.converter.midi_converter import MidiConverter
 
-        music = MidiConverter(file=file_name).to_music()
+        music = MidiConverter(file=file_name).to_music(round_times)
         music.file_name = file_name
         return music
 

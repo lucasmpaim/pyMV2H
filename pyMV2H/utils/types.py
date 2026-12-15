@@ -5,6 +5,32 @@ and any number in a piece which is built from values.
 from typing import NamedTuple
 
 
+class TimeFromSeconds(float):
+    """
+    A time in milliseconds which remembers the time in seconds it was computed from.
+
+    The times of a MIDI file are computed in seconds, and a note is compared as mir_eval compares it, in
+    seconds too. Going through milliseconds does not always give the same float back (for 1 time in 60,
+    seconds * 1000 / 1000 is not seconds), and that last bit decides the notes which are off by exactly
+    their tolerance. So the seconds are kept. It is a float like any other: a time computed from it
+    (rounded, moved to a frame...) is a plain number.
+    """
+    __slots__ = ('seconds',)
+    seconds: float
+
+    def __new__(cls, seconds: float) -> 'TimeFromSeconds':
+        time = super().__new__(cls, seconds * 1_000)
+        time.seconds = seconds
+        return time
+
+
+def seconds_of(time: float) -> float:
+    """
+    A time in milliseconds as seconds: the exact ones it came from when it remembers them.
+    """
+    return time.seconds if type(time) is TimeFromSeconds else time / 1000
+
+
 class Note(NamedTuple):
     pitch: int
     #: The time the note starts in the performance

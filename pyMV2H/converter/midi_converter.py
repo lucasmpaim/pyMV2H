@@ -6,7 +6,7 @@ from typing import NamedTuple
 from mido import MidiFile
 
 from pyMV2H.converter.base import BaseConverter
-from pyMV2H.utils.types import Tatum, Note, TimeSignature, Hierarchy, Key
+from pyMV2H.utils.types import Tatum, Note, TimeFromSeconds, TimeSignature, Hierarchy, Key
 
 # The tempo of a MIDI file which does not set one, in microseconds per quarter note
 DEFAULT_TEMPO = 500_000
@@ -110,7 +110,7 @@ class MidiConverter(BaseConverter):
                     for start in ended:
                         instrument = (programs[event.channel], event.channel, track_index)
                         voice = voices.setdefault(instrument, len(voices))
-                        on, off = seconds_of(start) * 1_000, seconds_of(tick) * 1_000
+                        on, off = TimeFromSeconds(seconds_of(start)), TimeFromSeconds(seconds_of(tick))
                         notes.append(Note(event.note, on, on, off, voice))
 
         return notes

@@ -18,8 +18,9 @@ import pytest
 import pyMV2H
 from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.types import Note
+from pyMV2H.utils.types import Note, TimeFromSeconds
 
+from .test_exact_times import write_ticks
 from .test_frame_size import write_midi
 
 np = pytest.importorskip('numpy')
@@ -227,6 +228,92 @@ class TestMirEvalParity(TestCase):
 
         # Without the size of the frame, some of these scores are not the ones of mir_eval
         self.assertGreater(changed_by_the_file, 0)
+
+    def test_exact_times_of_midi_files(self):
+        # What a user of mir_eval does: read two MIDI files with pretty_midi, which gives the time of each
+        # tick in seconds, and give those seconds to mir_eval. note_f1 must give the same numbers from the
+        # same files, for times which are not whole milliseconds: at 480 ticks per beat a tick is 1.0417 ms.
+        # The seconds are computed here as pretty_midi computes them, and not taken from pyMV2H.
+        generator = random.Random(5)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        reference_midi, transcription_midi = os.path.join(folder, 'reference.mid'), os.path.join(folder, 'model.mid')
+        changed_by_rounding = 0
+
+        def seconds(notes, scale):
+            intervals = np.array([[scale * start, scale * end] for _, start, end in notes])
+            return intervals, np.array([440. * 2 ** ((pitch - 69) / 12) for pitch, _, _ in notes])
+
+        resolutions = [(480, 500_000), (500, 500_000), (220, 500_000), (960, 600_000), (384, 461_538)]
+        for (ticks_per_beat, tempo), piece in itertools.product(resolutions, range(12)):
+            scale = 60.0 / ((6e7 / tempo) * ticks_per_beat)
+            fifty = round(0.05 / scale)
+            reference, transcription = list(), list()
+            for pitch in range(48, 60):
+                start = generator.randrange(200, 2000)
+                for _ in range(generator.randint(3, 10)):
+                    # Durations of which 20% is a whole number of ticks, so that an end can be off by exactly that
+                    length = 5 * generator.randrange(40, 700)
+                    reference.append((pitch, start, start + length))
+                    if generator.random() < .9:
+                        onset = start + generator.choice([0, 0, 3, -3, fifty - 1, fifty, fifty + 1, -fifty, -fifty - 1])
+                        offset_error = generator.choice([0, 0, 7, -7, fifty, -fifty, fifty + 1, length // 5, -(length // 5),
+                                                         length // 5 + 1, length // 5 - 1])
+                        transcription.append((pitch, onset, max(onset + 1, start + length + offset_error)))
+                    start += 2 * length + 4 * fifty
+            write_ticks(reference_midi, reference, ticks_per_beat, tempo)
+            write_ticks(transcription_midi, transcription, ticks_per_beat, tempo)
+
+            for options, mir_eval_options in (
+                (dict(), dict(offset_ratio=None)),
+                (dict(offset_ratio=0.2), dict()),
+                (dict(offset_tolerance=50), dict(offset_ratio=0., offset_min_tolerance=0.05)),
+            ):
+                precision, recall, f1, _ = mir_eval.transcription.precision_recall_f1_overlap(
+                    *seconds(reference, scale), *seconds(transcription, scale),
+                    onset_tolerance=0.05, pitch_tolerance=1., **mir_eval_options
+                )
+                score = pyMV2H.note_f1(reference_midi, transcription_midi, **options)
+                with self.subTest(ticks_per_beat=ticks_per_beat, tempo=tempo, piece=piece, options=options):
+                    for name, ours, theirs in zip(('f1', 'precision', 'recall'), score, (f1, precision, recall)):
+                        self.assertAlmostEqual(ours, theirs, places=12, msg=name)
+
+                rounded = pyMV2H.note_f1(Music.from_file(reference_midi), Music.from_file(transcription_midi), **options)
+                changed_by_rounding += abs(rounded.f1 - f1) > 1e-12
+
+        # With the times rounded to milliseconds, some of these scores are not the ones of mir_eval
+        self.assertGreater(changed_by_rounding, 0)
+
+    def test_one_note_off_by_exactly_its_tolerance_on_the_ticks_of_a_file(self):
+        # The notes a MIDI file of 500 or 220 ticks per beat gives: their times are seconds computed from
+        # ticks, and they do not all come back from milliseconds ((s * 1000) / 1000 is not always s). For a
+        # note which ends exactly 20% of its duration late, mir_eval's answer depends on that last bit, so
+        # it must be computed from the seconds the times came from.
+        answers = set()
+        for ticks_per_beat, durations in ((500, (320, 640, 1600)), (220, (220, 440, 880))):
+            scale = 60.0 / ((6e7 / 500_000) * ticks_per_beat)
+            for duration, onset in itertools.product(durations, range(0, 60_000, 97)):
+                late = duration // 5
+                if scale * late <= 0.05:
+                    continue
+                ticks = {'reference': (onset, onset + duration), 'transcription': (onset, onset + duration + late)}
+                notes = {
+                    name: [Note(60, TimeFromSeconds(scale * start), TimeFromSeconds(scale * start),
+                                TimeFromSeconds(scale * end), 0)]
+                    for name, (start, end) in ticks.items()
+                }
+                intervals = {name: np.array([[scale * start, scale * end]]) for name, (start, end) in ticks.items()}
+                pitch = np.array([440.])
+                _, _, expected, _ = mir_eval.transcription.precision_recall_f1_overlap(
+                    intervals['reference'], pitch, intervals['transcription'], pitch
+                )
+                answers.add(expected)
+                with self.subTest(ticks_per_beat=ticks_per_beat, duration=duration, onset=onset):
+                    score = multi_pitch_accuracy(notes['reference'], notes['transcription'], offset_ratio=0.2)
+                    self.assertEqual(score, expected)
+
+        # mir_eval takes some of them and not others
+        self.assertEqual(answers, {0., 1.})
 
     def test_mv2h_multi_pitch_is_the_onset_only_f1(self):
         from pyMV2H.metrics.mv2h import mv2h

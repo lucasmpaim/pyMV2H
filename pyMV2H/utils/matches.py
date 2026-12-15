@@ -2,7 +2,7 @@ from collections import defaultdict, deque
 from typing import Optional
 
 from pyMV2H.utils import algorithm_config
-from pyMV2H.utils.types import Note, Grouping
+from pyMV2H.utils.types import Grouping, Note, seconds_of
 
 
 #: The smallest offset tolerance when it is a part of the duration of a note: the default of mir_eval
@@ -18,10 +18,26 @@ def note_match(note_a: Note, note_b: Note) -> bool:
     :param note_b: second note to check
     :return: a boolean that indicates if both notes are a match
     """
-    return (
-            note_a.pitch == note_b.pitch and
-            abs(note_a.onset - note_b.onset) <= algorithm_config.ONSET_DELTA
-    )
+    return note_a.pitch == note_b.pitch and times_match(note_a.onset, note_b.onset, algorithm_config.ONSET_DELTA)
+
+
+def times_match(time_a: float, time_b: float, tolerance: float) -> bool:
+    """
+    Whether two times, in milliseconds, are within a tolerance of each other, as mir_eval decides it:
+    in seconds, with the difference rounded to 4 decimals (a tenth of a millisecond) before it is compared.
+
+    For whole milliseconds it is the plain comparison. For other times it is not: two notes 50.02 ms
+    apart are within 50 ms, because 0.05002 rounds to 0.05, and two notes written 50 ms apart which are
+    0.05000000000000071 s apart as floats are within 50 ms too.
+    """
+    difference = abs(time_a - time_b)
+    # The rounding moves the difference by a twentieth of a millisecond at most: further than this from
+    # the tolerance, it cannot change the answer, and most comparisons end here
+    if difference <= tolerance - 0.1:
+        return True
+    if difference > tolerance + 0.1:
+        return False
+    return round(abs(seconds_of(time_a) - seconds_of(time_b)), MIR_EVAL_DECIMALS) <= tolerance / 1000
 
 
 def grouping_match(group_a: Grouping, group_b: Grouping) -> bool:
@@ -123,8 +139,10 @@ def _match_indexes(
         return _first_free_matches(reference_notes, transcription_notes, indexes_by_pitch, onset_tolerance)
 
     if offset_ratio is None:
+        fixed_tolerance = offset_tolerance or 0
+
         def offsets_match(index: int, note: Note) -> bool:
-            return abs(reference_notes[index].score_offset - note.score_offset) <= offset_tolerance
+            return times_match(reference_notes[index].score_offset, note.score_offset, fixed_tolerance)
     else:
         offsets_match = _mir_eval_offsets_match(reference_notes, offset_tolerance, offset_ratio)
 
@@ -132,7 +150,7 @@ def _match_indexes(
     candidates = [
         [
             index for index in indexes_by_pitch.get(note.pitch, ())
-            if abs(reference_notes[index].onset - note.onset) <= onset_tolerance and offsets_match(index, note)
+            if times_match(reference_notes[index].onset, note.onset, onset_tolerance) and offsets_match(index, note)
         ]
         for note in transcription_notes
     ]
@@ -154,13 +172,14 @@ def _mir_eval_offsets_match(reference_notes: list, offset_tolerance: Optional[fl
     :return: a function of the index of a reference note and a transcription note
     """
     minimum = (OFFSET_MIN_TOLERANCE if offset_tolerance is None else offset_tolerance) / 1000
+    offsets = [seconds_of(note.score_offset) for note in reference_notes]
     tolerances = [
-        max(offset_ratio * abs(note.score_offset / 1000 - note.onset / 1000), minimum) for note in reference_notes
+        max(offset_ratio * abs(offset - seconds_of(note.onset)), minimum)
+        for offset, note in zip(offsets, reference_notes)
     ]
-    offsets = [note.score_offset / 1000 for note in reference_notes]
 
     def offsets_match(index: int, note: Note) -> bool:
-        return round(abs(offsets[index] - note.score_offset / 1000), MIR_EVAL_DECIMALS) <= tolerances[index]
+        return round(abs(offsets[index] - seconds_of(note.score_offset)), MIR_EVAL_DECIMALS) <= tolerances[index]
 
     return offsets_match
 
@@ -185,7 +204,7 @@ def _first_free_matches(
     for transcription_index, note in enumerate(transcription_notes):
         candidates = free_indexes.get(note.pitch, [])
         for position, reference_index in enumerate(candidates):
-            if abs(reference_notes[reference_index].onset - note.onset) <= onset_tolerance:
+            if times_match(reference_notes[reference_index].onset, note.onset, onset_tolerance):
                 reference_index_of[transcription_index] = reference_index
                 del candidates[position]
                 break

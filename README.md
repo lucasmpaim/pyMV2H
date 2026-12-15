@@ -95,8 +95,18 @@ score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30,
 | Onset + offset | `offset_ratio=0.2` | the defaults |
 | Fixed offset tolerance | `offset_tolerance=50` | `offset_ratio=0, offset_min_tolerance=0.05` |
 
-The scores are the same numbers mir_eval gives for the same notes: the tests compare them on thousands of
-pieces. These options only change `note_f1`: `compare` always gives the MV2H as it is defined.
+The scores are the same numbers mir_eval gives for the same files read with pretty_midi: the tests compare
+them on thousands of pieces. For that, `note_f1` reads a MIDI file with the exact times of its notes, where
+`compare` and `Music.from_file` round them to milliseconds, as MV2H does (a note 50.4 ms after its reference is
+wrong for mir_eval, and 50 ms after it once rounded). To get those exact times in a `Music`:
+
+```python
+from pyMV2H import Music
+
+reference = Music.from_file('reference.mid', round_times=False)
+```
+
+These options only change `note_f1`: `compare` always gives the MV2H as it is defined.
 
 ### The transcription of a model which works on frames
 
@@ -107,8 +117,10 @@ some come back a millisecond away from where the model put them. That does not c
 but it changes the "onset + offset" F1: a note of 320 ms which ends two frames late is off by exactly its
 tolerance of 64 ms, and one millisecond decides if it is right.
 
-Give the size of the frame, in milliseconds (1000 / frames per second), and the notes of the transcription are
-moved back to the nearest frame before they are compared:
+`note_f1` gives the score of the notes as they are in the files, which is what mir_eval gives for those files.
+To get instead the score of the notes as the model wrote them, give the size of the frame, in milliseconds
+(1000 / frames per second), and the notes of the transcription are moved back to the nearest frame before they
+are compared:
 
 ```python
 score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_ratio=0.2, transcription_frame_size=32)

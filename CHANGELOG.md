@@ -1,4 +1,15 @@
 
+## Unreleased
+
+Two differences between the F1 score of the notes and the one of mir_eval for the same MIDI files, found on real recordings (35 of 165 comparisons had another number of right notes):
+
+* `pyMV2H.note_f1` and `pyMV2H f1` read a MIDI file with the exact times of its notes, as pretty_midi does. The times were rounded to whole milliseconds, as MV2H does, so a note 50.4 ms after its reference (wrong for mir_eval) became right, 50 ms after it;
+  * `pyMV2H.compare`, `Music.from_file` and `Music.from_midi` still round, and the scores of MV2H do not change. They take `round_times=False` to keep the exact times;
+* Two times are compared as mir_eval compares them: in seconds, with the difference rounded to a tenth of a millisecond. Nothing changes for whole milliseconds, but two notes 50.02 ms apart are within 50 ms, as in mir_eval;
+* The exact times keep the seconds they were computed from, because mir_eval's answer for a note which is off by exactly its tolerance depends on the last bit of those seconds.
+
+With both, the F1, precision and recall are the ones of mir_eval for those 165 comparisons, with and without the offsets.
+
 ## 2.4 - Back on the grid
 
 * The notes of a transcription can be put back on the frames of the model which wrote them. A MIDI file counts in ticks, and at 480 ticks per beat a frame of 32 ms is 30.72 ticks: each time is stored at the nearest tick and some are read back one millisecond off, which changes the "onset + offset" F1 of the notes which are off by exactly their tolerance:

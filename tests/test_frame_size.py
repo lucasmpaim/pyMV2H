@@ -152,6 +152,8 @@ class TestTranscriptionFrameSize(FrameSizeTestCase):
         self.transcription = [note._replace(score_offset=note.score_offset + 2 * FRAME) for note in self.reference]
         self.reference_midi = self.midi_of(self.reference, ticks_per_beat=500)
         self.transcription_midi = self.midi_of(self.transcription)
+        # The reference on its frames too, as labels which were made from frames are
+        self.reference_music = Music.from_file(self.reference_midi).quantized(FRAME)
         self.on_the_frames = pyMV2H.note_f1(
             Music([], [], self.reference, []), Music([], [], self.transcription, []), offset_ratio=0.2
         )
@@ -166,7 +168,7 @@ class TestTranscriptionFrameSize(FrameSizeTestCase):
 
     def test_note_f1_is_the_score_of_the_notes_on_their_frames(self):
         score = pyMV2H.note_f1(
-            self.reference_midi, self.transcription_midi, offset_ratio=0.2, transcription_frame_size=FRAME
+            self.reference_music, self.transcription_midi, offset_ratio=0.2, transcription_frame_size=FRAME
         )
         self.assertEqual(score, self.on_the_frames)
         self.assertGreater(score.f1, 0.)
@@ -182,7 +184,7 @@ class TestTranscriptionFrameSize(FrameSizeTestCase):
 
     def test_a_music_is_moved_too(self):
         transcription = Music.from_file(self.transcription_midi)
-        score = pyMV2H.note_f1(self.reference_midi, transcription, offset_ratio=0.2, transcription_frame_size=FRAME)
+        score = pyMV2H.note_f1(self.reference_music, transcription, offset_ratio=0.2, transcription_frame_size=FRAME)
         self.assertEqual(score, self.on_the_frames)
 
     def test_compare(self):
@@ -200,8 +202,11 @@ class TestTranscriptionFrameSize(FrameSizeTestCase):
 
         files = ('-g', self.reference_midi, '-t', self.transcription_midi, '--json')
         score = run('f1', *files, '--offset-ratio', '0.2', '--transcription-frame-size', '32')
-        self.assertEqual(score['f1'], self.on_the_frames.f1)
-        self.assertNotEqual(run('f1', *files, '--offset-ratio', '0.2')['f1'], self.on_the_frames.f1)
+        expected = pyMV2H.note_f1(
+            self.reference_midi, self.transcription_midi, offset_ratio=0.2, transcription_frame_size=FRAME
+        )
+        self.assertEqual(score['f1'], expected.f1)
+        self.assertNotEqual(run('f1', *files, '--offset-ratio', '0.2')['f1'], expected.f1)
 
         expected = pyMV2H.compare(self.reference_midi, self.transcription_midi, transcription_frame_size=FRAME)
         self.assertEqual(run('compare_files', *files, '--transcription-frame-size', '32')['mv2h'], expected.mv2h)

@@ -45,20 +45,32 @@ class BaseConverter(abc.ABC):
     def get_key_signature(self) -> list:
         pass
 
-    def to_music(self):
+    def to_music(self, round_times: bool = True):
         """
         Create the Music of the file directly, without writing it.
-        It is the same Music that Music.from_file reads from the file convert_file writes.
+
+        :param round_times: round the times to whole milliseconds, as they are when they are written.
+         The Music is then the same that Music.from_file reads from the file convert_file writes, which is
+         what the scores of MV2H are defined on. Without it the notes keep the exact times of the file.
         """
         from pyMV2H.utils.music import Music
         from pyMV2H.utils.types import Note, Tatum
 
         hierarchy = self.get_hierarchy()
+        notes = self.get_notes()
+        if not round_times:
+            # Only the notes: the tatums, which are computed and not read, stay as in the written file
+            return Music(
+                tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
+                keys=self.get_key_signature(),
+                notes=[Note(round_half_up(note.pitch), note.onset, note.score_onset, note.score_offset, note.voice)
+                       for note in notes],
+                hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
+            )
         return Music(
-            # The times are rounded as they are when they are written
             tatums=[Tatum(round_half_up(tatum.time)) for tatum in self.get_tatum()],
             keys=self.get_key_signature(),
-            notes=[Note(*[round_half_up(value) for value in note]) for note in self.get_notes()],
+            notes=[Note(*[round_half_up(value) for value in note]) for note in notes],
             hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
         )
 
