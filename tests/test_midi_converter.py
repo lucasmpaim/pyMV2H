@@ -72,6 +72,17 @@ class TestMidiConverter(TestCase):
         self.assertEqual(music.hierarchies, [Hierarchy(2, 3, 1, 0, 0)])
         self.assertEqual([tatum.time for tatum in music.tatums], [0, 250, 500, 750, 1000, 1250, 1500])
 
+    def test_one_one_at_the_start_means_no_time_signature(self):
+        # transcription_01.mid starts with the 1/1 that MuseScore writes; the file converted by the
+        # original MV2H has the hierarchy and the tatums of 4/4
+        music = self._convert(os.path.join(MIDI_DIR, 'transcription_01.mid'))
+        expected = Music.from_file(
+            os.path.join(os.path.dirname(MIDI_DIR), 'transcription_files', 'transcription_01.mid.txt')
+        )
+        self.assertEqual(music.hierarchies, [Hierarchy(4, 2, 1, 0, 0)])
+        self.assertEqual(music.hierarchies, expected.hierarchies)
+        self.assertEqual(music.tatums[:5], expected.tatums[:5])
+
 
 class TestMidiNotes(TestCase):
     """The notes are read with 480 ticks per beat: one beat is 500 ms at the default tempo."""

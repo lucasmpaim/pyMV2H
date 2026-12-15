@@ -44,7 +44,12 @@ class MidiConverter(BaseConverter):
             if event.type == 'set_tempo':
                 meta['tempo'] = event.tempo
             elif event.type == 'time_signature' and meta['time_signature'] is None:
-                meta['time_signature'] = TimeSignature(event.numerator, event.denominator)
+                if meta['seconds'] == 0 and (event.numerator, event.denominator) == (1, 1):
+                    # MuseScore writes a 1/1 at the start of a file for a score without time signature.
+                    # Like the original MV2H, take it as no time signature: 4/4, the default of MIDI.
+                    meta['time_signature'] = TimeSignature(4, 4)
+                else:
+                    meta['time_signature'] = TimeSignature(event.numerator, event.denominator)
             elif event.type == 'key_signature':
                 # One key for each time: the tracks of a file usually repeat the key signature
                 time = round(meta['seconds'] * 1_000)

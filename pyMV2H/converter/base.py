@@ -1,8 +1,17 @@
 import abc
+import math
 import os
 
 from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.types import Hierarchy, Key
+
+
+def round_half_up(value) -> int:
+    """
+    Round to the nearest integer, and a half up as the original MV2H does: round() gives the even
+    neighbour, so 12812.5 would be 12812 where the files of the original have 12813.
+    """
+    return math.floor(value + 0.5)
 
 
 class BaseConverter(abc.ABC):
@@ -42,11 +51,11 @@ class BaseConverter(abc.ABC):
         with open(self.output, 'w') as output:
             for note in sorted(self.get_notes(), key=note_sort_key):
                 output.write(
-                    f'Note {round(note.pitch)} {round(note.on)} {round(note.on_val)} '
-                    f'{round(note.off_val)} {round(note.voice)}\n'
+                    f'Note {round_half_up(note.pitch)} {round_half_up(note.on)} {round_half_up(note.on_val)} '
+                    f'{round_half_up(note.off_val)} {round_half_up(note.voice)}\n'
                 )
             for tatum in self.get_tatum():
-                output.write(f'Tatum {round(tatum.time)}\n')
+                output.write(f'Tatum {round_half_up(tatum.time)}\n')
             output.write(
                 f'Hierarchy {hierarchy.bpb},{hierarchy.sbpb} {hierarchy.tpsb} a={hierarchy.al} {hierarchy.time}\n'
             )
