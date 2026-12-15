@@ -15,7 +15,8 @@ keywords = ["mv2h", "music", "transcription", "evaluation", "metric", "midi"]
 dependencies = ["mido"]
 
 [project.optional-dependencies]
-test = ["coverage", "pytest", "pytest-cov"]
+# mir_eval is the reference the F1 score of the notes is checked against
+test = ["coverage", "pytest", "pytest-cov", "mir_eval"]
 
 [project.urls]
 Homepage = "https://github.com/lucasmpaim/pyMV2H"
