@@ -81,6 +81,44 @@ class TestOffset(TestCase):
         self.assertEqual(multi_pitch_accuracy(reference, transcription, offset_tolerance=50), 400 / 400.5)
 
 
+class TestOffsetRatio(TestCase):
+    """The offset tolerance as a part of the duration of the reference note: the rule of mir_eval."""
+
+    def test_long_note_has_a_larger_tolerance(self):
+        # 20% of 2 seconds is 400 ms
+        reference = [note(60, 0, 2000)]
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 2390)], offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 1610)], offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 2410)], offset_ratio=0.2), 0.)
+        # A fixed tolerance of 50 ms does not accept them
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 2390)], offset_tolerance=50), 0.)
+
+    def test_short_note_keeps_50_ms(self):
+        # 20% of 100 ms is 20 ms: the tolerance is 50 ms, the smallest one
+        reference = [note(60, 0, 100)]
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 150)], offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy(reference, [note(60, 0, 151)], offset_ratio=0.2), 0.)
+
+    def test_the_duration_is_the_one_of_the_reference_note(self):
+        long_note, short_note = note(60, 0, 2000), note(60, 0, 1700)
+        self.assertEqual(multi_pitch_accuracy([long_note], [short_note], offset_ratio=0.2), 1.)
+        # 20% of 1.7 seconds is 340 ms, and the ends are 300 ms apart
+        self.assertEqual(multi_pitch_accuracy([short_note], [long_note], offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy([note(60, 0, 1000)], [note(60, 0, 1300)], offset_ratio=0.2), 0.)
+        self.assertEqual(multi_pitch_accuracy([note(60, 0, 1300)], [note(60, 0, 1000)], offset_ratio=0.2), 0.)
+        self.assertEqual(multi_pitch_accuracy([note(60, 0, 1500)], [note(60, 0, 1200)], offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy([note(60, 0, 1200)], [note(60, 0, 1500)], offset_ratio=0.2), 0.)
+
+    def test_offset_tolerance_is_the_smallest_tolerance(self):
+        reference, transcription = [note(60, 0, 100)], [note(60, 0, 140)]
+        self.assertEqual(multi_pitch_accuracy(reference, transcription, offset_ratio=0.2), 1.)
+        self.assertEqual(multi_pitch_accuracy(reference, transcription, offset_tolerance=30, offset_ratio=0.2), 0.)
+        self.assertEqual(multi_pitch_accuracy(reference, transcription, offset_tolerance=30, offset_ratio=0.5), 1.)
+
+    def test_the_onset_is_still_compared(self):
+        self.assertEqual(multi_pitch_accuracy([note(60, 0, 2000)], [note(60, 60, 2000)], offset_ratio=0.2), 0.)
+
+
 class TestCounts(TestCase):
 
     def test_precision_and_recall(self):

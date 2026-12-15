@@ -22,11 +22,21 @@ mir_eval = pytest.importorskip('mir_eval')
 
 TRANSCRIPTION_DIR = os.path.join(os.path.dirname(__file__), 'input_files', 'transcription_files')
 
-# (onset tolerance, offset tolerance) in milliseconds. None: the offsets are not compared.
-TOLERANCES = [(50, None), (50, 50), (30, None), (50, 100), (20, 20)]
+# (onset tolerance, offset tolerance, offset ratio), the tolerances in milliseconds and the ratio as a part
+# of the duration of the reference note. Without offset tolerance and ratio the offsets are not compared.
+TOLERANCES = [
+    (50, None, None),
+    # The default of mir_eval: the offset within 50 ms or 20% of the duration, whichever is larger
+    (50, None, 0.2),
+    (50, 50, None),
+    (30, None, None),
+    (50, 20, 0.5),
+    (50, 100, None),
+    (20, 20, None),
+]
 
 
-def mir_eval_score(reference: list, transcription: list, onset_tolerance, offset_tolerance) -> tuple:
+def mir_eval_score(reference: list, transcription: list, onset_tolerance, offset_tolerance, offset_ratio) -> tuple:
     """
     F1, precision and recall as mir_eval computes them, for notes with times in milliseconds.
     """
@@ -40,11 +50,16 @@ def mir_eval_score(reference: list, transcription: list, onset_tolerance, offset
     def frequencies(notes):
         return np.array([440. * 2 ** ((note.pitch - 69) / 12) for note in notes])
 
-    if offset_tolerance is None:
+    if offset_tolerance is None and offset_ratio is None:
         offsets = dict(offset_ratio=None)
-    else:
+    elif offset_ratio is None:
         # A fixed tolerance: no part of it comes from the duration of the note
         offsets = dict(offset_ratio=0., offset_min_tolerance=offset_tolerance / 1000)
+    elif offset_tolerance is None:
+        # Only the ratio: the smallest tolerance is the one of mir_eval
+        offsets = dict(offset_ratio=offset_ratio)
+    else:
+        offsets = dict(offset_ratio=offset_ratio, offset_min_tolerance=offset_tolerance / 1000)
 
     precision, recall, f1, _ = mir_eval.transcription.precision_recall_f1_overlap(
         intervals(reference), frequencies(reference), intervals(transcription), frequencies(transcription),
@@ -56,17 +71,21 @@ def mir_eval_score(reference: list, transcription: list, onset_tolerance, offset
 def random_piece(generator: random.Random) -> tuple:
     """
     A reference with a few pitches (so that many notes compete for the same match) and a transcription
-    of it with drifted onsets and offsets, missing notes and repeated notes.
+    of it with drifted onsets and offsets, missing notes and repeated notes. Some notes are long, and their
+    offsets drift by a part of their duration, for the tolerances which depend on it.
     """
     reference = list()
     for _ in range(generator.randint(1, 30)):
         onset = generator.randrange(200, 1500, 7)
-        reference.append(Note(generator.randint(60, 62), onset, onset, onset + generator.choice([40, 80, 130, 250]), 0))
+        duration = generator.choice([40, 80, 130, 250, 600, 1500, 3000])
+        reference.append(Note(generator.randint(60, 62), onset, onset, onset + duration, 0))
 
     transcription = list()
     for note in generator.choices(reference, k=generator.randint(1, len(reference) + 3)):
         onset = note.onset + generator.randint(-70, 70)
-        offset = max(onset + 1, note.score_offset + generator.randint(-70, 70))
+        duration = note.score_offset - note.onset
+        drift = generator.randint(-70, 70) + round(duration * generator.choice([0, 0, -.3, -.15, .15, .3, .6]))
+        offset = max(onset + 1, note.score_offset + drift)
         transcription.append(Note(note.pitch, onset, onset, offset, 0))
 
     return Music([], [], reference, []).notes, Music([], [], transcription, []).notes
@@ -74,12 +93,12 @@ def random_piece(generator: random.Random) -> tuple:
 
 class TestMirEvalParity(TestCase):
 
-    def assert_same_score(self, reference, transcription, onset_tolerance, offset_tolerance):
+    def assert_same_score(self, reference, transcription, onset_tolerance, offset_tolerance, offset_ratio):
         score = multi_pitch_accuracy(
             reference, transcription, return_f1_detail=True,
-            onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance
+            onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance, offset_ratio=offset_ratio
         )
-        expected = mir_eval_score(reference, transcription, onset_tolerance, offset_tolerance)
+        expected = mir_eval_score(reference, transcription, onset_tolerance, offset_tolerance, offset_ratio)
         for name, ours, theirs in zip(('f1', 'precision', 'recall'), score, expected):
             self.assertAlmostEqual(ours, theirs, places=12, msg=name)
 
@@ -88,24 +107,46 @@ class TestMirEvalParity(TestCase):
         notes = {os.path.basename(file): Music.from_file(file).notes for file in files}
         self.assertGreater(len(notes), 1)
 
-        for onset_tolerance, offset_tolerance in TOLERANCES:
+        for tolerances in TOLERANCES:
             for reference, transcription in itertools.product(notes, notes):
-                with self.subTest(reference=reference, transcription=transcription,
-                                  onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance):
-                    self.assert_same_score(notes[reference], notes[transcription], onset_tolerance, offset_tolerance)
+                with self.subTest(reference=reference, transcription=transcription, tolerances=tolerances):
+                    self.assert_same_score(notes[reference], notes[transcription], *tolerances)
 
     def test_random_pieces(self):
         generator = random.Random(2024)
         for piece in range(300):
             reference, transcription = random_piece(generator)
-            for onset_tolerance, offset_tolerance in TOLERANCES[:3]:
-                with self.subTest(piece=piece, onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance):
-                    self.assert_same_score(reference, transcription, onset_tolerance, offset_tolerance)
+            for tolerances in TOLERANCES[:5]:
+                with self.subTest(piece=piece, tolerances=tolerances):
+                    self.assert_same_score(reference, transcription, *tolerances)
+
+    def test_pieces_on_a_grid_of_frames(self):
+        # The notes of a model which works on frames of 32 ms: every time is a multiple of 32, so the end of
+        # a note is often off by exactly its tolerance (64 ms for a note of 320 ms and a ratio of 0.2).
+        # The score must still be the one of mir_eval, which computes those cases in floating point seconds.
+        generator = random.Random(7)
+        frame = 32
+        for piece in range(200):
+            reference, transcription = list(), list()
+            for _ in range(generator.randint(20, 60)):
+                onset = generator.randrange(2, 600) * frame
+                offset = onset + generator.choice([2, 3, 4, 5, 8, 10, 15, 20, 30, 40]) * frame
+                reference.append(Note(generator.randint(48, 72), onset, onset, offset, 0))
+                if generator.random() < .9:
+                    onset += generator.choice([-1, 0, 0, 0, 1]) * frame
+                    offset += generator.choice([-6, -4, -3, -2, -1, 0, 0, 0, 1, 2, 3, 4, 6]) * frame
+                    transcription.append(Note(reference[-1].pitch, onset, onset, max(onset + frame, offset), 0))
+
+            reference = Music([], [], reference, []).notes
+            transcription = Music([], [], transcription, []).notes
+            for tolerances in [(50, None, 0.2), (50, 32, 0.1)]:
+                with self.subTest(piece=piece, tolerances=tolerances):
+                    self.assert_same_score(reference, transcription, *tolerances)
 
     def test_mv2h_multi_pitch_is_the_onset_only_f1(self):
         from pyMV2H.metrics.mv2h import mv2h
 
         reference = Music.from_file(os.path.join(TRANSCRIPTION_DIR, 'reference.mid.txt'))
         transcription = Music.from_file(os.path.join(TRANSCRIPTION_DIR, 'transcription_01.mid.txt'))
-        expected, _, _ = mir_eval_score(reference.notes, transcription.notes, 50, None)
+        expected, _, _ = mir_eval_score(reference.notes, transcription.notes, 50, None, None)
         self.assertAlmostEqual(mv2h(reference, transcription).multi_pitch, expected, places=12)

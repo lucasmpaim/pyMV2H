@@ -4,7 +4,7 @@ pyMV2H: the MV2H metric for automatic music transcription.
     import pyMV2H
 
     result = pyMV2H.compare('reference.mid', 'transcription.mid')
-    f1, precision, recall = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_tolerance=50)
+    f1, precision, recall = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_ratio=0.2)
 """
 import importlib
 
@@ -65,17 +65,21 @@ def compare(reference, transcription, weights=None):
     return mv2h(_as_music(reference), _as_music(transcription), weights if weights is not None else MV2HWeights())
 
 
-def note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=None):
+def note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=None, offset_ratio=None):
     """
     Compute the F1 score of the notes of a transcription against its reference.
 
     A transcribed note is right when the reference has a note of the same pitch which starts within
-    onset_tolerance of it and, when offset_tolerance is given, also ends within offset_tolerance of it.
+    onset_tolerance of it and, when offset_tolerance or offset_ratio is given, also ends close enough to it.
 
     :param reference: the reference, as the path of a MIDI file or of a converted text file, or a Music
     :param transcription: the transcription, in any of the same forms
     :param onset_tolerance: in milliseconds; 50 when it is not given
-    :param offset_tolerance: in milliseconds; the ends of the notes are not compared when it is not given
+    :param offset_tolerance: in milliseconds
+    :param offset_ratio: a part of the duration of the reference note. The end of a note can then be as far as
+     the largest of that part of the duration and offset_tolerance (50 ms when it is not given):
+     offset_ratio=0.2 is the default rule of mir_eval, 50 ms or 20% of the duration of the note.
+     The ends of the notes are not compared when neither offset_tolerance nor offset_ratio is given
     :return: an F1Score, which unpacks as (f1, precision, recall)
     """
     from .metrics.multi_pitch import multi_pitch_accuracy
@@ -83,5 +87,5 @@ def note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=Non
 
     return F1Score(*multi_pitch_accuracy(
         _as_music(reference).notes, _as_music(transcription).notes, return_f1_detail=True,
-        onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance
+        onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance, offset_ratio=offset_ratio
     ))

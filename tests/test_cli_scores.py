@@ -48,6 +48,14 @@ class TestFiles(TestCase):
         self.assertEqual(json.loads(output), {'f1': score.f1, 'precision': score.precision, 'recall': score.recall})
         self.assertLess(score.f1, pyMV2H.note_f1(REFERENCE, TRANSCRIPTION).f1)
 
+    def test_f1_with_the_offset_rule_of_mir_eval(self):
+        output, _ = run('f1', '-g', REFERENCE, '-t', TRANSCRIPTION, '--json', '--offset-ratio', '0.2')
+        score = pyMV2H.note_f1(REFERENCE, TRANSCRIPTION, offset_ratio=0.2)
+        self.assertEqual(json.loads(output)['f1'], score.f1)
+        # Looser than a fixed 50 ms, stricter than no offsets at all
+        self.assertGreater(score.f1, pyMV2H.note_f1(REFERENCE, TRANSCRIPTION, offset_tolerance=50).f1)
+        self.assertLess(score.f1, pyMV2H.note_f1(REFERENCE, TRANSCRIPTION).f1)
+
 
 class TestFolders(TestCase):
 

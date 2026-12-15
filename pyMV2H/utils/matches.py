@@ -5,6 +5,12 @@ from pyMV2H.utils import algorithm_config
 from pyMV2H.utils.types import Note, Grouping
 
 
+#: The smallest offset tolerance when it is a part of the duration of a note: the default of mir_eval
+OFFSET_MIN_TOLERANCE = 50
+#: mir_eval rounds the difference between two times, in seconds, to this many decimals
+MIR_EVAL_DECIMALS = 4
+
+
 def note_match(note_a: Note, note_b: Note) -> bool:
     """
     Return if both notes match using ONSET_DELTA tolerance
@@ -38,12 +44,13 @@ def match_notes(
     reference_notes: list,
     transcription_notes: list,
     onset_tolerance: Optional[float] = None,
-    offset_tolerance: Optional[float] = None
+    offset_tolerance: Optional[float] = None,
+    offset_ratio: Optional[float] = None
 ) -> tuple:
     """
     Match the notes of a transcription with the notes of the reference. Each note is matched at most
     once, with a note of the same pitch which starts within onset_tolerance of it and, when
-    offset_tolerance is given, also ends within offset_tolerance of it.
+    offset_tolerance or offset_ratio is given, also ends close enough to it.
 
     Only with the onsets, each transcription note takes the first free reference note in the given
     order, which is how MV2H defines its matches. With the offsets too that could leave out notes which
@@ -53,12 +60,18 @@ def match_notes(
     :param transcription_notes: the notes of the transcription
     :param onset_tolerance: the largest difference between the onsets of two matching notes, in milliseconds.
      When it is not given it is algorithm_config.ONSET_DELTA: 50
-    :param offset_tolerance: the largest difference between their offsets, in milliseconds, or None
-     to not compare the offsets
+    :param offset_tolerance: the largest difference between their offsets, in milliseconds
+    :param offset_ratio: the largest difference between their offsets, as a part of the duration of the
+     reference note. With it, the tolerance of each reference note is the largest of that part of its
+     duration and offset_tolerance (50 ms when it is not given), which is the rule of mir_eval:
+     offset_ratio=0.2 is its default, 50 ms or 20% of the duration of the note.
+     The offsets are not compared when neither offset_tolerance nor offset_ratio is given
     :return: the matches as a list of (transcription note, reference note) in the order of the
      transcription, the reference notes without a match and the transcription notes without a match
     """
-    reference_index_of = _match_indexes(reference_notes, transcription_notes, onset_tolerance, offset_tolerance)
+    reference_index_of = _match_indexes(
+        reference_notes, transcription_notes, onset_tolerance, offset_tolerance, offset_ratio
+    )
     matched_reference_indexes = set(reference_index_of.values())
 
     matches = [
@@ -78,19 +91,21 @@ def count_matches(
     reference_notes: list,
     transcription_notes: list,
     onset_tolerance: Optional[float] = None,
-    offset_tolerance: Optional[float] = None
+    offset_tolerance: Optional[float] = None,
+    offset_ratio: Optional[float] = None
 ) -> int:
     """
     The number of matches match_notes finds, without building them.
     """
-    return len(_match_indexes(reference_notes, transcription_notes, onset_tolerance, offset_tolerance))
+    return len(_match_indexes(reference_notes, transcription_notes, onset_tolerance, offset_tolerance, offset_ratio))
 
 
 def _match_indexes(
     reference_notes: list,
     transcription_notes: list,
     onset_tolerance: Optional[float],
-    offset_tolerance: Optional[float]
+    offset_tolerance: Optional[float],
+    offset_ratio: Optional[float] = None
 ) -> dict:
     """
     The matches of match_notes, as the index of the reference note of each matched transcription note index.
@@ -104,19 +119,50 @@ def _match_indexes(
     for index, note in enumerate(reference_notes):
         indexes_by_pitch[note.pitch].append(index)
 
-    if offset_tolerance is None:
+    if offset_tolerance is None and offset_ratio is None:
         return _first_free_matches(reference_notes, transcription_notes, indexes_by_pitch, onset_tolerance)
+
+    if offset_ratio is None:
+        def offsets_match(index: int, note: Note) -> bool:
+            return abs(reference_notes[index].score_offset - note.score_offset) <= offset_tolerance
+    else:
+        offsets_match = _mir_eval_offsets_match(reference_notes, offset_tolerance, offset_ratio)
 
     # The reference notes each transcription note could be matched with
     candidates = [
         [
             index for index in indexes_by_pitch.get(note.pitch, ())
-            if abs(reference_notes[index].onset - note.onset) <= onset_tolerance
-            and abs(reference_notes[index].score_offset - note.score_offset) <= offset_tolerance
+            if abs(reference_notes[index].onset - note.onset) <= onset_tolerance and offsets_match(index, note)
         ]
         for note in transcription_notes
     ]
     return _maximum_matching(candidates)
+
+
+def _mir_eval_offsets_match(reference_notes: list, offset_tolerance: Optional[float], offset_ratio: float):
+    """
+    Create the function which says if the end of a transcription note is close enough to the end of a
+    reference note, when the tolerance is a part of the duration of the reference note.
+
+    This is the rule of mir_eval, and it is computed as mir_eval computes it, in seconds: the tolerance
+    is the product of two floats and the difference is rounded to 4 decimals. A note whose end is off by
+    exactly its tolerance can so be rejected (20% of 0.32 s is a little less than 0.064 in floats), where
+    whole milliseconds would accept it. That only makes a difference for such a note, but the times of a
+    transcription which comes from frames are on a grid, where it happens: the score is then the same
+    number mir_eval gives for the same notes.
+
+    :return: a function of the index of a reference note and a transcription note
+    """
+    minimum = (OFFSET_MIN_TOLERANCE if offset_tolerance is None else offset_tolerance) / 1000
+    tolerances = [
+        max(offset_ratio * abs(note.score_offset / 1000 - note.onset / 1000), minimum) for note in reference_notes
+    ]
+    offsets = [note.score_offset / 1000 for note in reference_notes]
+
+    def offsets_match(index: int, note: Note) -> bool:
+        return round(abs(offsets[index] - note.score_offset / 1000), MIR_EVAL_DECIMALS) <= tolerances[index]
+
+    return offsets_match
 
 
 def _first_free_matches(

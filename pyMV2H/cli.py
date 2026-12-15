@@ -2,7 +2,8 @@
 The command line of pyMV2H:
 
     pyMV2H compare_files -g <reference> -t <transcription> [--json]
-    pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--json]
+    pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>]
+              [--offset-ratio <ratio>] [--json]
     pyMV2H midi_converter -i <midi_file> -o <output_file>
 
 <reference> and <transcription> are two files (MIDI, or converted text files), or two folders:
@@ -46,7 +47,9 @@ def f1(args):
     from . import note_f1
 
     def scores(reference, transcription):
-        score = note_f1(reference, transcription, args.onset_tolerance, args.offset_tolerance)
+        score = note_f1(
+            reference, transcription, args.onset_tolerance, args.offset_tolerance, args.offset_ratio
+        )
         text = '\n'.join(f'{title + ":":<12}{value}' for title, value in zip(F1_COLUMNS.values(), score))
         return score._asdict(), text
 
@@ -148,6 +151,10 @@ def build_parser() -> argparse.ArgumentParser:
     notes.add_argument('--offset-tolerance', metavar='<ms>', type=float, default=None,
                        help='how far the end of a note can be from the reference, in milliseconds '
                             '(default: the ends are not compared)')
+    notes.add_argument('--offset-ratio', metavar='<ratio>', type=float, default=None,
+                       help='how far the end of a note can be from the reference, as a part of the duration of the '
+                            'reference note. The largest of it and --offset-tolerance (50 when it is not given) is '
+                            'used: 0.2 is the rule of mir_eval, 50 ms or 20%% of the duration')
     notes.set_defaults(run=f1)
 
     converter = commands.add_parser(

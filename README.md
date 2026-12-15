@@ -66,19 +66,37 @@ f1, precision, recall = pyMV2H.note_f1('reference.mid', 'transcription.mid')
 ```
 
 This is the Multi-pitch score of MV2H, which does not compare the end of the notes (the note value score does
-that). To also require that a note ends within some time of the reference note, give an `offset_tolerance`;
-the tolerance of the onset can be changed too. Both are in milliseconds:
+that). It is the "onset only" F1 of mir_eval.
+
+To also require the end of a note to be right, as in the "onset + offset" F1 of mir_eval, give an
+`offset_ratio`: the end of a note can then be off by that part of the duration of the reference note, or by
+50 ms, whichever is larger. `0.2` is the default of mir_eval, and the usual one in the literature:
 
 ```python
-# Right pitch, start within 50 ms and end within 50 ms
-score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_tolerance=50)
+# Right pitch, start within 50 ms and end within 50 ms or 20% of the duration of the note
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_ratio=0.2)
 print(score.f1, score.precision, score.recall)
-
-# Stricter start, looser end
-score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30, offset_tolerance=100)
 ```
 
-These tolerances only change `note_f1`: `compare` always gives the MV2H as it is defined.
+The tolerances can also be given in milliseconds: `onset_tolerance`, and `offset_tolerance`, which alone is a
+fixed tolerance for the end of every note, and with `offset_ratio` is the smallest tolerance (instead of 50 ms):
+
+```python
+# The end within 50 ms, whatever the duration of the note
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_tolerance=50)
+
+# Stricter start, and the end within 30 ms or 10% of the duration
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30, offset_tolerance=30, offset_ratio=0.1)
+```
+
+| | `note_f1(...)` | the same score in mir_eval (`precision_recall_f1_overlap`) |
+|---|---|---|
+| Onset only | no option | `offset_ratio=None` |
+| Onset + offset | `offset_ratio=0.2` | the defaults |
+| Fixed offset tolerance | `offset_tolerance=50` | `offset_ratio=0, offset_min_tolerance=0.05` |
+
+The scores are the same numbers mir_eval gives for the same notes: the tests compare them on thousands of
+pieces. These options only change `note_f1`: `compare` always gives the MV2H as it is defined.
 
 ### Reading a piece once
 
@@ -140,7 +158,7 @@ Each call adds one line for each note to the file: `prefix,pitch,onset,offset,tp
 pyMV2H compare_files -g <reference> -t <transcription> [--json]
 
 # The F1 score, precision and recall of its notes
-pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--json]
+pyMV2H f1 -g <reference> -t <transcription> [--offset-ratio <ratio>] [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--json]
 
 # Convert a MIDI file to a text file, which is read faster
 pyMV2H midi_converter -i <midi_file> -o <output_file>
@@ -155,7 +173,8 @@ pyMV2H --version
 | `-t <transcription>` | The transcription: a file, or a folder with files of the same names |
 | `--json` | Print the scores as JSON |
 | `--onset-tolerance <ms>` | `f1`: how far the start of a note can be from the reference (default: 50) |
-| `--offset-tolerance <ms>` | `f1`: how far the end of a note can be from the reference (default: the ends are not compared) |
+| `--offset-ratio <ratio>` | `f1`: how far the end of a note can be from the reference, as a part of the duration of the reference note, with 50 ms as the least. `0.2` is the rule of mir_eval (default: the ends are not compared) |
+| `--offset-tolerance <ms>` | `f1`: how far the end of a note can be from the reference, in milliseconds. With `--offset-ratio`, the least tolerance instead of 50 |
 
 Two files:
 
@@ -174,13 +193,13 @@ WEIGHTS:        MV2HWeights(multi_pitch=1.0, voice=1.0, metrical=1.0, note_value
 ```
 
 ```shell
-pyMV2H f1 -g reference.mid -t transcription.mid --offset-tolerance 50
+pyMV2H f1 -g reference.mid -t transcription.mid --offset-ratio 0.2
 ```
 
 ```
-F1:         0.8729458917835671
-Precision:  0.8782258064516129
-Recall:     0.8677290836653386
+F1:         0.87374749498998
+Precision:  0.8790322580645161
+Recall:     0.8685258964143426
 ```
 
 Two folders: each piece of the reference folder is compared with the file of the same name of the
