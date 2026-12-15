@@ -1,10 +1,11 @@
 
-## Unreleased
+## 2.3 - On + off
 
 * The F1 score of the notes can compare the offsets as mir_eval does, with a tolerance which grows with the duration of the note:
   * New `offset_ratio` parameter of `pyMV2H.note_f1` and `multi_pitch_accuracy`, and `--offset-ratio` option of `pyMV2H f1`. The end of a note can be off by that part of the duration of the reference note, or by 50 ms, whichever is larger: `offset_ratio=0.2` is the "onset + offset" F1 of mir_eval with its defaults;
   * With `offset_ratio`, `offset_tolerance` is the smallest tolerance (instead of 50 ms). Alone it is still a fixed tolerance;
   * The score is the same number mir_eval gives, also for a note whose end is off by exactly its tolerance, which happens often when the times come from frames.
+* New tests for a note which is off by exactly each tolerance, and by one millisecond less and more: on their own, and against mir_eval.
 
 ## 2.2 - Double checked
 
