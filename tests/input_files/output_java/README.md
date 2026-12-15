@@ -4,7 +4,8 @@ The numbers in this folder were printed by the Java implementation (https://gith
 what `tests/commands/test_mv2h_metrics.py` expects from pyMV2H.
 
 - `output_test_cases.txt`: pairs of the files of `../transcription_files`, which the Java converter wrote from
-  the MIDI files of `../midi`.
+  the MIDI files of `../midi`. They have whole milliseconds, the only times the Java tool writes and reads;
+  `pyMV2H midi_converter --round-times` writes the same files (pyMV2H writes the exact times by default).
 - `generated_test_cases.txt`: pairs of the files of `../generated`, small random pieces made to have what the
   real files do not: several keys, a first key after the start, an anacrusis, a change of meter, no keys, no
   meter, no tatums, repeated notes. As in a converted MIDI file, the onset of a note is its onset in the score.

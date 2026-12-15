@@ -7,8 +7,10 @@ Which notes are right is now decided exactly as [mir_eval](https://github.com/mi
 
 * A MIDI file is read with the exact times of its notes, tatums and keys, as pretty_midi reads it. The times were rounded to whole milliseconds, as the text files of the original MV2H have them, so a note 50.4 ms after its reference (wrong for mir_eval) was 50 ms after it, and right. This is for `pyMV2H.compare`, `pyMV2H.note_f1`, the command line, `Music.from_file` and `Music.from_midi`;
   * On those recordings the Multi-pitch score changed for 35 comparisons, and with it the Voice score (by 0.066 at most); the note value score, which is a ratio of durations, moves by up to 0.019, and MV2H by up to 0.0085;
-  * `round_times=True` (`Music.from_file`, `Music.from_midi`, `MidiConverter.to_music`) gives the rounded times back;
-  * A converted text file still has whole milliseconds: it is the format of the original. Its scores can be a little different from the ones of the MIDI file it came from;
+  * `round_times=True` (`Music.from_file`, `Music.from_midi`, `MidiConverter.to_music`) gives the rounded times back, and so the scores of the original MV2H for a MIDI file;
+* A converted text file has the exact times too, with their decimals (`Note 68 0 0 498.95833333333334 0`): it is the same music as the MIDI file, to the last bit, and gives the same scores. The original MV2H only reads whole milliseconds, so:
+  * `MidiConverter.convert_file(round_times=True)` and `pyMV2H midi_converter --round-times` write a file as the original does. For 9 of the 11 MIDI files of the tests it is, line for line, the file the original writes;
+  * Files with whole milliseconds are read as before;
 * Two times are compared as mir_eval compares them: in seconds, with the difference rounded to a tenth of a millisecond. Nothing changes for whole milliseconds, but two notes 50.02 ms apart are within 50 ms;
 * The exact times keep the seconds they were computed from (`pyMV2H.utils.types.TimeFromSeconds`), because mir_eval's answer for a note which is off by exactly its tolerance depends on the last bit of those seconds;
 * As many notes as possible are matched also when only the onsets are compared, as in mir_eval. Giving each note the first free one, as the original does, is the same when the notes are in the order of their onsets, as in any MIDI file; in another order it could leave out a note which had a match.

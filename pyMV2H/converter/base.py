@@ -1,17 +1,8 @@
 import abc
-import math
 import os
 
-from pyMV2H.utils.comparators import note_sort_key
-from pyMV2H.utils.types import Hierarchy, Key
-
-
-def round_half_up(value) -> int:
-    """
-    Round to the nearest integer, and a half up as the original MV2H does: round() gives the even
-    neighbour, so 12812.5 would be 12812 where the files of the original have 12813.
-    """
-    return math.floor(value + 0.5)
+from pyMV2H.utils.music import round_half_up
+from pyMV2H.utils.types import Hierarchy, time_to_text
 
 
 class BaseConverter(abc.ABC):
@@ -67,26 +58,29 @@ class BaseConverter(abc.ABC):
             hierarchies=[hierarchy._replace(time=round_half_up(hierarchy.time))],
         )
 
-    def convert_file(self):
+    def convert_file(self, round_times: bool = False):
+        """
+        Write the music of the file in the MV2H text format, in the output file.
+
+        :param round_times: write the times as whole milliseconds, which is the format the original MV2H
+         writes and the only one it reads. By default the times are written as they are, with their
+         decimals: Music.from_file reads back the exact music of the file, and the scores of the text file
+         are the ones of the file it was converted from.
+        """
         if self.output is None:
             raise ValueError('No output file was given to the converter')
-        hierarchy = self.get_hierarchy()
 
+        music = self.to_music(round_times)
         with open(self.output, 'w') as output:
-            for note in sorted(self.get_notes(), key=note_sort_key):
+            for note in music.notes:
+                times = ' '.join(time_to_text(time) for time in (note.onset, note.score_onset, note.score_offset))
+                output.write(f'Note {note.pitch} {times} {note.voice}\n')
+            for tatum in music.tatums:
+                output.write(f'Tatum {time_to_text(tatum.time)}\n')
+            for hierarchy in music.hierarchies:
                 output.write(
-                    f'Note {round_half_up(note.pitch)} {round_half_up(note.onset)} {round_half_up(note.score_onset)} '
-                    f'{round_half_up(note.score_offset)} {round_half_up(note.voice)}\n'
+                    f'Hierarchy {hierarchy.beats_per_bar},{hierarchy.sub_beats_per_beat} '
+                    f'{hierarchy.tatums_per_sub_beat} a={hierarchy.anacrusis_length} {time_to_text(hierarchy.time)}\n'
                 )
-            for tatum in self.get_tatum():
-                output.write(f'Tatum {round_half_up(tatum.time)}\n')
-            output.write(
-                f'Hierarchy {hierarchy.beats_per_bar},{hierarchy.sub_beats_per_beat} '
-                f'{hierarchy.tatums_per_sub_beat} a={hierarchy.anacrusis_length} {hierarchy.time}\n'
-            )
-            for key in self.get_key_signature():
-                output.write(f'{self._convert_key_to_line(key)}\n')
-
-    def _convert_key_to_line(self, key: Key) -> str:
-        tonality = 'Maj' if key.is_major else 'Min'
-        return f'Key {key.tonic} {tonality} {round_half_up(key.time)}'
+            for key in music.keys:
+                output.write(f'Key {key.tonic} {"Maj" if key.is_major else "Min"} {time_to_text(key.time)}\n')

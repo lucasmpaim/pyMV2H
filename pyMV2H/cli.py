@@ -4,7 +4,7 @@ The command line of pyMV2H:
     pyMV2H compare_files -g <reference> -t <transcription> [--transcription-frame-size <ms>] [--json]
     pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>]
               [--offset-ratio <ratio>] [--transcription-frame-size <ms>] [--json]
-    pyMV2H midi_converter -i <midi_file> -o <output_file>
+    pyMV2H midi_converter -i <midi_file> -o <output_file> [--round-times]
 
 <reference> and <transcription> are two files (MIDI, or converted text files), or two folders:
 then each file of the reference folder is compared with the file of the same name of the other folder.
@@ -30,7 +30,7 @@ def convert_midi(args):
     # Imported here: reading MIDI is not needed, and is slow to import, for the other commands
     from .converter.midi_converter import MidiConverter
 
-    MidiConverter(file=args.input, output=args.output).convert_file()
+    MidiConverter(file=args.input, output=args.output).convert_file(round_times=args.round_times)
 
 
 def compare_files(args):
@@ -167,6 +167,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     converter.add_argument('-i', dest='input', metavar='<midi_file>', required=True, help='the MIDI file')
     converter.add_argument('-o', '--output', metavar='<output_file>', required=True, help='the output file')
+    converter.add_argument('--round-times', action='store_true',
+                           help='write the times as whole milliseconds, the format the original MV2H reads. By '
+                                'default they are written as they are in the MIDI file, with their decimals')
     converter.set_defaults(run=convert_midi)
 
     return parser

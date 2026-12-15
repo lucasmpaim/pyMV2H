@@ -143,8 +143,7 @@ for transcription_file in transcription_files:
 ```
 
 To keep the converted piece between runs, write it to a text file, which is read about ten times faster than
-the MIDI file. Its times are whole milliseconds, so its scores can be a little different from the ones of the
-MIDI file (see [the text format](#the-text-format)):
+the MIDI file and gives the same scores (see [the text format](#the-text-format)):
 
 ```python
 from pyMV2H import MidiConverter, Music
@@ -193,7 +192,7 @@ pyMV2H compare_files -g <reference> -t <transcription> [--transcription-frame-si
 pyMV2H f1 -g <reference> -t <transcription> [--offset-ratio <ratio>] [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--transcription-frame-size <ms>] [--json]
 
 # Convert a MIDI file to a text file, which is read faster
-pyMV2H midi_converter -i <midi_file> -o <output_file>
+pyMV2H midi_converter -i <midi_file> -o <output_file> [--round-times]
 
 pyMV2H --help
 pyMV2H --version
@@ -205,6 +204,7 @@ pyMV2H --version
 | `-t <transcription>` | The transcription: a file, or a folder with files of the same names |
 | `--transcription-frame-size <ms>` | The time between two frames of the model which made the transcription (1000 / frames per second: `32` for 16 kHz audio with a hop of 512). Its notes are moved to the nearest frame, where the model put them before the MIDI file moved them to its ticks |
 | `--json` | Print the scores as JSON |
+| `--round-times` | `midi_converter`: write the times as whole milliseconds, the format the original MV2H writes and reads. By default they are written as they are in the MIDI file |
 | `--onset-tolerance <ms>` | `f1`: how far the start of a note can be from the reference (default: 50) |
 | `--offset-ratio <ratio>` | `f1`: how far the end of a note can be from the reference, as a part of the duration of the reference note, with 50 ms as the least. `0.2` is the rule of mir_eval (default: the ends are not compared) |
 | `--offset-tolerance <ms>` | `f1`: how far the end of a note can be from the reference, in milliseconds. With `--offset-ratio`, the least tolerance instead of 50 |
@@ -272,13 +272,35 @@ Hierarchy <beats per bar>,<sub beats per beat> <tatums per sub beat> a=<anacrusi
 Key <tonic, from 0 (C) to 11 (B)> <Maj|Min> <time>
 ```
 
-It is the format of the original MV2H, so the files of both can be used with each other.
+It is the format of the original MV2H, with one difference: the times.
 
-The times of a text file are whole milliseconds, as in the original MV2H, and the times of a MIDI file are not
-(a tick is 1.0417 ms at 480 ticks per beat and 120 BPM). A MIDI file is compared with its exact times, as
-mir_eval and pretty_midi do, so the scores of a converted file can be a little different from the scores of the
-MIDI file it came from: a note 50.4 ms after its reference is wrong, and right once both are rounded. To read a
-MIDI file with rounded times, as its converted file has them: `Music.from_file('piece.mid', round_times=True)`.
+A MIDI file counts in ticks, and its times are not whole milliseconds (a tick is 1.0417 ms at 480 ticks per beat
+and 120 BPM). By default a converted file has the exact times, with their decimals, so it is the same music as
+the MIDI file, to the last bit, and it gives the same scores:
+
+```
+Note 68 0 0 498.95833333333334 0
+```
+
+The original MV2H writes whole milliseconds, and reads nothing else. To write a file as it does, and so
+to get the same file and the same scores as with the original, ask for rounded times:
+
+```shell
+pyMV2H midi_converter -i piece.mid -o piece.txt --round-times
+```
+
+```python
+MidiConverter(file='piece.mid', output='piece.txt').convert_file(round_times=True)
+```
+
+```
+Note 68 0 0 499 0
+```
+
+Both kinds of file are read by `Music.from_file` and by the command line. `round_times=True` also rounds what
+is read, from a MIDI file or from a text file: `Music.from_file('piece.mid', round_times=True)` is the music of
+the rounded file. The scores of rounded times can be a little different from the ones of the exact times: a
+note 50.4 ms after its reference is wrong, and right once both are rounded.
 
 ## The tolerances
 

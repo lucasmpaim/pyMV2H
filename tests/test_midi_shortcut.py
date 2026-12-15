@@ -12,7 +12,7 @@ from pyMV2H.cli import main
 from pyMV2H.converter.midi_converter import MidiConverter
 from pyMV2H.metrics.mv2h import mv2h
 from pyMV2H.utils.music import Music
-from pyMV2H.utils.types import MV2HWeights
+from pyMV2H.utils.types import MV2HWeights, seconds_of
 
 MIDI_DIR = os.path.join(os.path.dirname(__file__), 'input_files', 'midi')
 REFERENCE = os.path.join(MIDI_DIR, 'reference.mid')
@@ -25,11 +25,11 @@ def _scores(result):
 
 class TestMidiShortcut(TestCase):
 
-    def _converted(self, midi_path):
+    def _converted(self, midi_path, round_times=False):
         handle, path = tempfile.mkstemp(suffix='.txt')
         os.close(handle)
         self.addCleanup(os.remove, path)
-        MidiConverter(file=midi_path, output=path).convert_file()
+        MidiConverter(file=midi_path, output=path).convert_file(round_times)
         return path
 
     def test_music_from_midi_with_rounded_times_is_the_music_of_the_converted_file(self):
@@ -38,7 +38,7 @@ class TestMidiShortcut(TestCase):
         for midi_path in midi_files:
             with self.subTest(os.path.basename(midi_path)):
                 direct = Music.from_midi(midi_path, round_times=True)
-                from_file = Music.from_file(self._converted(midi_path))
+                from_file = Music.from_file(self._converted(midi_path, round_times=True))
                 self.assertEqual(direct.notes, from_file.notes)
                 self.assertEqual(direct.tatums, from_file.tatums)
                 self.assertEqual(direct.keys, from_file.keys)
@@ -58,15 +58,42 @@ class TestMidiShortcut(TestCase):
         self.assertLess(result.mv2h, 1.)
         self.assertGreater(result.mv2h, .9)
 
-    def test_compare_uses_the_exact_times_of_the_midi_files(self):
-        # Not the times rounded to milliseconds which a converted file has: the scores are close, not equal
-        converted = mv2h(Music.from_file(self._converted(REFERENCE)), Music.from_file(self._converted(TRANSCRIPTION)))
-        rounded = mv2h(Music.from_midi(REFERENCE, round_times=True), Music.from_midi(TRANSCRIPTION, round_times=True))
-        self.assertEqual(_scores(rounded), _scores(converted))
+    def test_music_from_midi_is_the_music_of_the_converted_file(self):
+        # With the exact times, to the last bit: the seconds the times of the notes were computed from too
+        for midi_path in sorted(glob.glob(os.path.join(MIDI_DIR, '*.mid'))):
+            with self.subTest(os.path.basename(midi_path)):
+                direct = Music.from_midi(midi_path)
+                from_file = Music.from_file(self._converted(midi_path))
+                self.assertTrue(direct.notes == from_file.notes)
+                for note, note_from_file in zip(direct.notes, from_file.notes):
+                    for time, time_from_file in zip(note[1:4], note_from_file[1:4]):
+                        self.assertEqual(seconds_of(time), seconds_of(time_from_file))
+                self.assertTrue(direct.tatums == from_file.tatums)
+                self.assertEqual(direct.keys, from_file.keys)
+                self.assertEqual(direct.hierarchies, from_file.hierarchies)
+                self.assertEqual(direct.duration, from_file.duration)
+
+    def test_converted_files_have_the_scores_of_the_midi_files(self):
+        result = pyMV2H.compare(REFERENCE, TRANSCRIPTION)
+        converted = pyMV2H.compare(self._converted(REFERENCE), self._converted(TRANSCRIPTION))
+        self.assertEqual(_scores(converted), _scores(result))
+        self.assertEqual(result.multi_pitch, pyMV2H.note_f1(REFERENCE, TRANSCRIPTION).f1)
+        for options in (dict(), dict(offset_ratio=0.2), dict(offset_tolerance=50)):
+            self.assertEqual(
+                pyMV2H.note_f1(self._converted(REFERENCE), self._converted(TRANSCRIPTION), **options),
+                pyMV2H.note_f1(REFERENCE, TRANSCRIPTION, **options)
+            )
+
+    def test_files_converted_with_rounded_times_have_close_scores(self):
+        # Whole milliseconds, as the original MV2H writes: not the same notes exactly, so not the same scores
+        rounded_files = [self._converted(path, round_times=True) for path in (REFERENCE, TRANSCRIPTION)]
+        rounded = pyMV2H.compare(*rounded_files)
+        from_midi = mv2h(Music.from_midi(REFERENCE, round_times=True), Music.from_midi(TRANSCRIPTION, round_times=True))
+        self.assertEqual(_scores(rounded), _scores(from_midi))
 
         result = pyMV2H.compare(REFERENCE, TRANSCRIPTION)
-        self.assertEqual(result.multi_pitch, pyMV2H.note_f1(REFERENCE, TRANSCRIPTION).f1)
-        for exact, from_rounded in zip(_scores(result), _scores(converted)):
+        self.assertNotEqual(_scores(rounded), _scores(result))
+        for exact, from_rounded in zip(_scores(result), _scores(rounded)):
             self.assertAlmostEqual(exact, from_rounded, delta=0.02)
 
     def test_compare_midi_files_is_the_score_of_the_files_of_the_original(self):
