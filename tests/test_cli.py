@@ -38,7 +38,7 @@ class TestMain(TestCase):
             self.assertIn('MV2H:', output.getvalue())
 
     def test_wrong_arguments_exit_with_an_error(self):
-        for argv in ([], ['compare_files', '-g', 'reference.txt'], ['compare_files', '-g', 'a', '-t', 'b', '-p', 'x']):
+        for argv in ([], ['compare_files', '-g', 'reference.txt'], ['compare_files', '-g', 'a', '-t', 'b', '-a']):
             with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
                 main(argv)
             self.assertEqual(raised.exception.code, 2)

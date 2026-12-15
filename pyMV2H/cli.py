@@ -2,7 +2,7 @@
 The command line of pyMV2H:
 
     pyMV2H midi_converter -i <midi_file> -o <output_file>
-    pyMV2H compare_files -g <reference_file> -t <transcription_file> [-a] [-p <penalty>]
+    pyMV2H compare_files -g <reference_file> -t <transcription_file>
 """
 import argparse
 
@@ -17,20 +17,9 @@ def convert_midi(args):
 
 
 def compare_files(args):
-    from .metrics.mv2h import mv2h
-    from .utils import algorithm_config
-    from .utils.align_files import align_files
-    from .utils.music import Music
+    from . import compare
 
-    reference = Music.from_file(args.reference)
-    transcription = Music.from_file(args.transcription)
-    algorithm_config.NON_ALIGNMENT_PENALTY = args.penalty
-
-    if args.align:
-        _, result = align_files(reference, transcription)
-    else:
-        result = mv2h(reference, transcription)
-    print(result)
+    print(compare(args.reference, args.transcription))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,9 +44,6 @@ def build_parser() -> argparse.ArgumentParser:
                          help='the reference: a MIDI file or a converted text file')
     compare.add_argument('-t', dest='transcription', metavar='<transcription_file>', required=True,
                          help='the transcription: a MIDI file or a converted text file')
-    compare.add_argument('-a', dest='align', action='store_true', help='align both files')
-    compare.add_argument('-p', dest='penalty', metavar='<penalty>', type=float, default=1.0,
-                         help='the DTW insertion and deletion penalty (default: %(default)s)')
     compare.set_defaults(run=compare_files)
 
     return parser

@@ -1,7 +1,5 @@
-from itertools import groupby
 from operator import attrgetter
 
-from pyMV2H.utils.convert_time import TimeConverter
 from pyMV2H.utils.comparators import note_sort_key
 from pyMV2H.utils.types import Note, Tatum, Key, Hierarchy
 from pyMV2H.utils.voice import Voice
@@ -45,7 +43,6 @@ class Music:
             [key.time for key in self.keys] +
             [tatum.time for tatum in self.tatums]
         )
-        self._notes_by_onset = None
 
     @classmethod
     def from_file(cls, file_name):
@@ -112,47 +109,3 @@ class Music:
         return Hierarchy(
             int(beats_per_bar), int(sub_beats_per_beat), int(values[1]), int(values[2].replace('a=', '')), time
         )
-
-    def get_notes_grouped_by_onset(self) -> list:
-        """
-        The notes in lists of consecutive notes which share an onset time.
-        """
-        if self._notes_by_onset is None:
-            self._notes_by_onset = [list(group) for _, group in groupby(self.notes, key=attrgetter('on'))]
-        return self._notes_by_onset
-
-    def align(self, p_music, alignment: list):
-        """
-        Create a copy of this music with its times converted to the clock of p_music.
-
-        :param p_music: the music to align with
-        :param alignment: for each list of p_music.get_notes_grouped_by_onset(), the index of the list of
-         this music which it is aligned with, or -1
-        """
-        convert_time = TimeConverter(p_music, self, alignment)
-
-        new_notes = [
-            Note(
-                note.pitch,
-                convert_time(note.on),
-                convert_time(note.on_val),
-                convert_time(note.off_val),
-                note.voice
-            ) for note in self.notes
-        ]
-
-        new_hierarchies = [
-            Hierarchy(
-                hierarchy.bpb,
-                hierarchy.sbpb,
-                hierarchy.tpsb,
-                hierarchy.al,
-                convert_time(hierarchy.time),
-            ) for hierarchy in self.hierarchies
-        ]
-
-        new_tatums = [Tatum(convert_time(tatum.time)) for tatum in self.tatums]
-
-        new_keys = [Key(key.tonic, key.is_major, convert_time(key.time)) for key in self.keys]
-
-        return Music(new_tatums, new_keys, new_notes, new_hierarchies)

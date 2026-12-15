@@ -1,4 +1,4 @@
--g ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt
 Multi-pitch: 1.0
 Voice: 1.0
 Meter: 1.0
@@ -6,7 +6,7 @@ Value: 1.0
 Harmony: 1.0
 MV2H: 1.0
 
--g ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt
 Multi-pitch: 0.9972602739726028
 Voice: 1.0
 Meter: 1.0
@@ -14,7 +14,7 @@ Value: 1.0
 Harmony: 1.0
 MV2H: 0.9994520547945205
 
--g ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-edited.mid.txt
 Multi-pitch: 0.9972602739726028
 Voice: 1.0
 Meter: 1.0
@@ -22,7 +22,7 @@ Value: 1.0
 Harmony: 1.0
 MV2H: 0.9994520547945205
 
--g ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-846p-orig.mid.txt
 Multi-pitch: 1.0
 Voice: 1.0
 Meter: 1.0
@@ -30,7 +30,7 @@ Value: 1.0
 Harmony: 1.0
 MV2H: 1.0
 
--g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt
 Multi-pitch: 1.0
 Voice: 1.0
 Meter: 1.0
@@ -38,7 +38,7 @@ Value: 1.0
 Harmony: 1.0
 MV2H: 1.0
 
--g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt
 Multi-pitch: 0.9958847736625515
 Voice: 1.0
 Meter: 0.9119496855345912
@@ -46,7 +46,7 @@ Value: 0.9995330049495524
 Harmony: 1.0
 MV2H: 0.981473492829339
 
--g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-edited.mid.txt
 Multi-pitch: 0.9958847736625515
 Voice: 1.0
 Meter: 0.9119496855345912
@@ -54,7 +54,7 @@ Value: 0.9996891975357521
 Harmony: 1.0
 MV2H: 0.981504731346579
 
--g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -a
+-g ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt -t ${TRANSCRIPTION_DIR}/Bach-italian-concerto-orig.mid.txt
 Multi-pitch: 1.0
 Voice: 1.0
 Meter: 1.0
@@ -77,11 +77,3 @@ Meter: 1.0
 Value: 0.9422821071123146
 Harmony: 1.0
 MV2H: 0.9151739214496238
-
--g ${TRANSCRIPTION_DIR}/target.mid.txt -t ${TRANSCRIPTION_DIR}/output.mid.txt -a
-Multi-pitch: 0.7243243243243244
-Voice: 0.9153788727136992
-Meter: 0.9030769230769231
-Value: 0.941540225997801
-Harmony: 1.0
-MV2H: 0.8968640692225496

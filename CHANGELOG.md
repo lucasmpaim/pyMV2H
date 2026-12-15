@@ -1,4 +1,14 @@
 
+## Unreleased
+
+### Breaking changes
+
+* The alignment of a transcription which is not on the clock of its reference is removed: it tried every possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner (like [Parangonar](https://github.com/sildater/parangonar)) instead. Align the files before comparing them. What is gone:
+  * The `-a` and `-p` options of `pyMV2H compare_files`;
+  * The `align` parameter of `pyMV2H.compare`;
+  * `pyMV2H.utils.align_files`, `pyMV2H.utils.alignment_node` and `pyMV2H.utils.convert_time`, `Music.align`, `Music.get_notes_grouped_by_onset` and `algorithm_config.NON_ALIGNMENT_PENALTY`;
+* `tqdm` is no longer a dependency: `mido` is the only one.
+
 ## 2.1 - Straight from MIDI
 
 * MIDI files can be compared directly, without converting them to a file first:

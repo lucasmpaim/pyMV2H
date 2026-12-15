@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Lucas Mrowskovsky Paim", email = "lucas.mrowskovsky@pucpr.edu.br" }]
 keywords = ["mv2h", "music", "transcription", "evaluation", "metric", "midi"]
-dependencies = ["mido", "tqdm"]
+dependencies = ["mido"]
 
 [project.optional-dependencies]
 test = ["coverage", "pytest", "pytest-cov"]

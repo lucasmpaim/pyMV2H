@@ -77,14 +77,6 @@ class TestMidiShortcut(TestCase):
         weighted = pyMV2H.compare(REFERENCE, TRANSCRIPTION, weights=MV2HWeights(multi_pitch=2.))
         self.assertEqual(weighted.multi_pitch, 2. * plain.multi_pitch)
 
-    def test_compare_with_alignment(self):
-        reference = os.path.join(MIDI_DIR, 'Bach-846p-orig.mid')
-        transcription = os.path.join(MIDI_DIR, 'Bach-846p-edited.mid')
-        # Hide the progress bar
-        with contextlib.redirect_stderr(io.StringIO()):
-            aligned = pyMV2H.compare(reference, transcription, align=True)
-        self.assertGreaterEqual(aligned.mv2h, pyMV2H.compare(reference, transcription).mv2h)
-
     def test_command_line_takes_midi_files(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

@@ -35,7 +35,7 @@ Python 3.10 or newer is required.
 
 ```shell
 # Compare a transcription with its reference, straight from the MIDI files
-pyMV2H compare_files -g <reference_file> -t <transcription_file> [-a] [-p <penalty>]
+pyMV2H compare_files -g <reference_file> -t <transcription_file>
 
 pyMV2H --help
 pyMV2H --version
@@ -47,8 +47,6 @@ Options of `compare_files`:
 |---|---|
 | `-g <reference_file>` | The reference (ground truth): a MIDI file, or a converted text file |
 | `-t <transcription_file>` | The transcription: a MIDI file, or a converted text file |
-| `-a` | Align both files first, for a transcription which is not on the clock of the reference |
-| `-p <penalty>` | The DTW insertion and deletion penalty of the alignment (default: 1.0) |
 
 Example:
 
@@ -86,12 +84,7 @@ print(result.mv2h)  # only the average
 
 The result has each score as a property: `multi_pitch`, `voice`, `meter`, `note_value`, `harmony` and `mv2h`.
 
-`compare` takes each piece as a MIDI file, as a converted text file or as a `Music`. For a transcription which
-is not on the clock of the reference (another tempo, or a performance), ask it to align them first:
-
-```python
-result = pyMV2H.compare('reference.mid', 'transcription.mid', align=True)
-```
+`compare` takes each piece as a MIDI file, as a converted text file or as a `Music`.
 
 To give a different weight to each score in the average:
 
@@ -122,14 +115,12 @@ MidiConverter(file='reference.mid', output='reference.txt').convert_file()
 reference = Music.from_file('reference.txt')
 ```
 
-The functions behind `compare` can also be called with two `Music`:
+The function behind `compare` can also be called with two `Music`:
 
 ```python
 from pyMV2H.metrics.mv2h import mv2h
-from pyMV2H.utils.align_files import align_files
 
 result = mv2h(reference, transcription)
-aligned_transcription, result = align_files(reference, transcription)
 ```
 
 A `Music` can also be created from values, without a file:
@@ -225,6 +216,17 @@ For convenience at this point, python version doesn't include support for multi-
 
 So, when a MIDI file is converted, one tempo and one time signature are used for the whole file, and the harmony score only compares the key.
 
+## The two pieces must be on the same clock
+
+A note of the transcription is compared with the notes of the reference which sound at the same time (within
+50 ms), so both files must have the same tempo and start at the same time, as the output of a transcription
+model for a recording and the reference of that recording have.
+
+pyMV2H does not align a transcription which is on another clock (a score against a performance, for example).
+Up to version 2.1 it had the `-a` option of the original MV2H for that, which was removed in 3.0: it tries every
+possible alignment, so it could take very long, and the original MV2H itself recommends a dedicated aligner
+instead, such as [Parangonar](https://github.com/sildater/parangonar). Align the files first, then compare them.
+
 # Development
 
 ```shell
@@ -235,19 +237,3 @@ pytest
 Some tests compare the scores with the ones of the original Java implementation, which are in `tests/input_files/output_java/output_test_cases.txt`.
 
 To release a version: change `__version__` in `pyMV2H/__init__.py`, add it to the [changelog](CHANGELOG.md) and publish a GitHub release with the version as its tag. A workflow then publishes it to PyPI.
-
-## Next Step's
-
-- [ ] Support for multi-tempo
-
-- [ ] Add support to chords
-
-- [ ] MusicXML parser
-
-- [x] Write unit tests
-
-- [x] Increase the number of Unit Tests
-
-- [x] Refactor code to be more pythonic
-
-- [x] Reduce the number of dependencies (`docopt`, `pretty_midi` and, with it, `numpy` are gone; `mido` and `tqdm` remain)

@@ -9,12 +9,6 @@ import tempfile
 from pyMV2H.utils.music import Music
 from pyMV2H.metrics.mv2h import mv2h, multi_pitch_accuracy
 
-# Cases of output_test_cases.txt whose result is not the one of the Java implementation (yet), and why.
-KNOWN_DIFFERENCES = {
-    '-g ${TRANSCRIPTION_DIR}/target.mid.txt -t ${TRANSCRIPTION_DIR}/output.mid.txt -a':
-        'Meter is 0.90769 instead of 0.90308 and Value 0.941536 instead of 0.941540; the cause is not known yet',
-}
-
 
 class TestCompareFiles(TestCase):
 
@@ -63,6 +57,8 @@ class TestCompareFiles(TestCase):
 
     def test_mv2h_output_from_python_and_java_should_be_equal(self):
         # The cases are separated by a blank line: a command line, then one metric per line
+        # The numbers are the output of the Java implementation. For the Bach files it ran with its -a
+        # (alignment) option, which changes nothing for them: they are already on the same clock.
         with open(self._output_file, 'r') as out_test_cases:
             cases = [case.splitlines() for case in out_test_cases.read().split('\n\n') if case.strip()]
 
@@ -70,8 +66,6 @@ class TestCompareFiles(TestCase):
         for command_line, *metric_lines in cases:
             metrics = dict(line.replace(' ', '').split(':') for line in metric_lines)
             with self.subTest(command_line):
-                if command_line in KNOWN_DIFFERENCES:
-                    self.skipTest(KNOWN_DIFFERENCES[command_line])
                 self.check_output(command_line, metrics)
 
     def check_output(self, command_line, metrics):

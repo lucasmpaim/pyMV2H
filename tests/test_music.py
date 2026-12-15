@@ -45,14 +45,10 @@ class TestMusic(TestCase):
         with self.assertRaises(FileNotFoundError):
             Music.from_file('/this/file/does/not/exist.txt')
 
-    def test_notes_grouped_by_onset(self):
-        notes = [Note(60, 0, 0, 500, 0), Note(64, 0, 0, 500, 0), Note(62, 500, 500, 900, 0)]
-        groups = Music([], [], notes, []).get_notes_grouped_by_onset()
-        self.assertEqual(groups, [[Note(60, 0, 0, 500, 0), Note(64, 0, 0, 500, 0)], [Note(62, 500, 500, 900, 0)]])
-
     def test_music_without_notes(self):
         music = Music([], [], [], [])
-        self.assertEqual(music.get_notes_grouped_by_onset(), [])
+        self.assertEqual(music.notes, [])
+        self.assertEqual(music.voices, [])
         self.assertEqual(music.duration, 0)
 
     def test_keeps_the_last_key_of_each_time(self):
