@@ -1,5 +1,5 @@
 
-## Unreleased
+## 2.1 - Straight from MIDI
 
 * MIDI files can be compared directly, without converting them to a file first:
   * New `pyMV2H.compare(reference, transcription, align=False, weights=None)`, which takes each piece as a MIDI file, a converted text file or a `Music`;
