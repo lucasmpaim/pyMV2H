@@ -6,6 +6,7 @@ from unittest import TestCase
 import os
 import tempfile
 
+import pyMV2H
 from pyMV2H.utils.music import Music
 from pyMV2H.metrics.mv2h import mv2h, multi_pitch_accuracy
 
@@ -67,6 +68,27 @@ class TestCompareFiles(TestCase):
             metrics = dict(line.replace(' ', '').split(':') for line in metric_lines)
             with self.subTest(command_line):
                 self.check_output(command_line, metrics)
+
+    def test_generated_pieces_have_the_scores_of_java(self):
+        # Pieces with several keys, an anacrusis, changes of meter, repeated notes... and what the Java
+        # implementation printed for them. See tests/input_files/output_java/README.md.
+        directory = os.path.join(os.path.dirname(self._output_file), '..', 'generated')
+        with open(os.path.join(os.path.dirname(self._output_file), 'generated_test_cases.txt')) as file:
+            cases = [case.splitlines() for case in file.read().split('\n\n') if case.strip()]
+
+        self.assertGreater(len(cases), 0)
+        for command_line, *metric_lines in cases:
+            _, reference, _, transcription = command_line.replace('${GENERATED_DIR}', directory).split(' ')
+            expected = dict(line.replace(' ', '').split(':') for line in metric_lines)
+            result = pyMV2H.compare(reference, transcription)
+            scores = {
+                'Multi-pitch': result.multi_pitch, 'Voice': result.voice, 'Meter': result.meter,
+                'Value': result.note_value, 'Harmony': result.harmony, 'MV2H': result.mv2h,
+            }
+            with self.subTest(command_line):
+                for name, java_value in expected.items():
+                    # The same number, but for the last digit: some sums are made in another order
+                    self.assertAlmostEqual(scores[name], float(java_value), places=12, msg=name)
 
     def check_output(self, command_line, metrics):
         command_line = command_line.replace(self._replace_key, self._transcription_dir)

@@ -1,0 +1,45 @@
+Note 64 0 0 250 0
+Note 57 500 500 625 0
+Note 59 500 500 625 0
+Note 69 625 625 1225 0
+Note 67 625 625 1425 0
+Note 74 625 625 1125 0
+Note 57 1125 1125 1250 0
+Note 58 1500 1500 1625 0
+Note 61 1500 1500 1526 0
+Note 66 1450 1450 1625 0
+Note 61 1685 1685 2625 0
+Note 65 2625 2625 2875 1
+Note 58 2815 2815 3375 0
+Note 55 2875 2875 3375 0
+Note 72 2875 2875 3476 0
+Tatum 60
+Tatum 185
+Tatum 250
+Tatum 375
+Tatum 520
+Tatum 625
+Tatum 810
+Tatum 895
+Tatum 1020
+Tatum 1125
+Tatum 1270
+Tatum 1375
+Tatum 1500
+Tatum 1625
+Tatum 1770
+Tatum 1895
+Tatum 2060
+Tatum 2145
+Tatum 2250
+Tatum 2435
+Tatum 2560
+Tatum 2685
+Tatum 2810
+Tatum 2935
+Tatum 3020
+Tatum 3185
+Tatum 3310
+Tatum 3375
+Hierarchy 3,2 2 a=0 0
+Key 5 min 0
