@@ -9,13 +9,18 @@ import glob
 import itertools
 import os
 import random
+import shutil
+import tempfile
 from unittest import TestCase
 
 import pytest
 
+import pyMV2H
 from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.types import Note
+
+from .test_frame_size import write_midi
 
 np = pytest.importorskip('numpy')
 mir_eval = pytest.importorskip('mir_eval')
@@ -176,6 +181,52 @@ class TestMirEvalParity(TestCase):
 
         # mir_eval takes some of them and not others: both cases were compared
         self.assertEqual(on_the_ratio, {0., 1.})
+
+    def test_pieces_on_a_grid_of_frames_through_midi_files(self):
+        # The whole way of a transcription: the notes of a model on frames of 32 ms, written to a MIDI file at
+        # 480 ticks per beat (where a frame is 30.72 ticks), read back and scored. With the size of the frame
+        # the score must be the one mir_eval gives for the notes the model wrote, as if no file was between.
+        generator = random.Random(11)
+        frame = 32
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        reference_midi, transcription_midi = os.path.join(folder, 'reference.mid'), os.path.join(folder, 'model.mid')
+        changed_by_the_file = 0
+
+        for piece in range(60):
+            reference, transcription = list(), list()
+            for pitch in range(48, 60):
+                start = generator.randrange(2, 30)
+                for _ in range(generator.randint(3, 12)):
+                    length = generator.choice([2, 3, 4, 5, 8, 10, 15, 20, 30])
+                    reference.append(Note(pitch, start * frame, start * frame, (start + length) * frame, 0))
+                    if generator.random() < .9:
+                        onset = start + generator.choice([-1, 0, 0, 0, 1])
+                        offset = max(onset + 1, start + length + generator.choice([-6, -4, -3, -2, -1, 0, 0, 1, 2, 3, 4, 6]))
+                        transcription.append(Note(pitch, onset * frame, onset * frame, offset * frame, 0))
+                    # Far enough for two notes of a pitch not to touch, in either piece
+                    start += length + 10
+            write_midi(reference_midi, reference)
+            write_midi(transcription_midi, transcription)
+
+            reference = Music([], [], reference, []).notes
+            transcription = Music([], [], transcription, []).notes
+            expected = mir_eval_score(reference, transcription, 50, None, 0.2)
+
+            with self.subTest(piece=piece):
+                reference_music = Music.from_file(reference_midi).quantized(frame)
+                self.assertEqual(reference_music.notes, reference)
+                score = pyMV2H.note_f1(
+                    reference_music, transcription_midi, offset_ratio=0.2, transcription_frame_size=frame
+                )
+                for name, ours, theirs in zip(('f1', 'precision', 'recall'), score, expected):
+                    self.assertAlmostEqual(ours, theirs, places=12, msg=name)
+
+            as_read = pyMV2H.note_f1(reference_midi, transcription_midi, offset_ratio=0.2)
+            changed_by_the_file += abs(as_read.f1 - expected[0]) > 1e-12
+
+        # Without the size of the frame, some of these scores are not the ones of mir_eval
+        self.assertGreater(changed_by_the_file, 0)
 
     def test_mv2h_multi_pitch_is_the_onset_only_f1(self):
         from pyMV2H.metrics.mv2h import mv2h

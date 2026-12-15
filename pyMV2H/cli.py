@@ -1,9 +1,9 @@
 """
 The command line of pyMV2H:
 
-    pyMV2H compare_files -g <reference> -t <transcription> [--json]
+    pyMV2H compare_files -g <reference> -t <transcription> [--transcription-frame-size <ms>] [--json]
     pyMV2H f1 -g <reference> -t <transcription> [--onset-tolerance <ms>] [--offset-tolerance <ms>]
-              [--offset-ratio <ratio>] [--json]
+              [--offset-ratio <ratio>] [--transcription-frame-size <ms>] [--json]
     pyMV2H midi_converter -i <midi_file> -o <output_file>
 
 <reference> and <transcription> are two files (MIDI, or converted text files), or two folders:
@@ -37,7 +37,7 @@ def compare_files(args):
     from . import compare
 
     def scores(reference, transcription):
-        result = compare(reference, transcription)
+        result = compare(reference, transcription, transcription_frame_size=args.transcription_frame_size)
         return {name: getattr(result, name) for name in MV2H_COLUMNS}, str(result)
 
     _run(args, scores, MV2H_COLUMNS)
@@ -48,7 +48,8 @@ def f1(args):
 
     def scores(reference, transcription):
         score = note_f1(
-            reference, transcription, args.onset_tolerance, args.offset_tolerance, args.offset_ratio
+            reference, transcription, args.onset_tolerance, args.offset_tolerance, args.offset_ratio,
+            args.transcription_frame_size
         )
         text = '\n'.join(f'{title + ":":<12}{value}' for title, value in zip(F1_COLUMNS.values(), score))
         return score._asdict(), text
@@ -136,6 +137,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help='the reference: a MIDI file or a converted text file, or a folder of them')
     pieces.add_argument('-t', dest='transcription', metavar='<transcription>', required=True,
                         help='the transcription: a file, or a folder with files of the same names')
+    pieces.add_argument('--transcription-frame-size', metavar='<ms>', type=float, default=None,
+                        help='the time between two frames of the model which made the transcription, in '
+                             'milliseconds (1000 / frames per second). Its notes are moved to the nearest frame, '
+                             'where the model put them before a MIDI file moved them to its ticks')
     pieces.add_argument('--json', action='store_true', help='print the scores as JSON')
 
     compare = commands.add_parser(

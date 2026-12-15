@@ -98,6 +98,33 @@ score = pyMV2H.note_f1('reference.mid', 'transcription.mid', onset_tolerance=30,
 The scores are the same numbers mir_eval gives for the same notes: the tests compare them on thousands of
 pieces. These options only change `note_f1`: `compare` always gives the MV2H as it is defined.
 
+### The transcription of a model which works on frames
+
+A model which works on frames writes notes which start and end on a grid: every 32 ms for 16 kHz audio with a
+hop of 512 samples. A MIDI file cannot always hold those times, because it counts in ticks: at 480 ticks per
+beat and 120 BPM a tick is 1.0417 ms, so 32 ms is 30.72 ticks. Each time is written at the nearest tick, and
+some come back a millisecond away from where the model put them. That does not change a tolerance of 50 ms,
+but it changes the "onset + offset" F1: a note of 320 ms which ends two frames late is off by exactly its
+tolerance of 64 ms, and one millisecond decides if it is right.
+
+Give the size of the frame, in milliseconds (1000 / frames per second), and the notes of the transcription are
+moved back to the nearest frame before they are compared:
+
+```python
+score = pyMV2H.note_f1('reference.mid', 'transcription.mid', offset_ratio=0.2, transcription_frame_size=32)
+result = pyMV2H.compare('reference.mid', 'transcription.mid', transcription_frame_size=32)
+```
+
+Only the transcription is moved. If the reference is on the same grid too (labels which were made from frames),
+move it yourself with `Music.quantized`:
+
+```python
+from pyMV2H import Music
+
+reference = Music.from_file('reference.mid').quantized(32)
+score = pyMV2H.note_f1(reference, 'transcription.mid', offset_ratio=0.2, transcription_frame_size=32)
+```
+
 ### Reading a piece once
 
 `compare` and `note_f1` take each piece as a MIDI file, as a converted text file or as a `Music`, which is a
@@ -155,10 +182,10 @@ Each call adds one line for each note to the file: `prefix,pitch,onset,offset,tp
 
 ```shell
 # The MV2H of a transcription against its reference
-pyMV2H compare_files -g <reference> -t <transcription> [--json]
+pyMV2H compare_files -g <reference> -t <transcription> [--transcription-frame-size <ms>] [--json]
 
 # The F1 score, precision and recall of its notes
-pyMV2H f1 -g <reference> -t <transcription> [--offset-ratio <ratio>] [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--json]
+pyMV2H f1 -g <reference> -t <transcription> [--offset-ratio <ratio>] [--onset-tolerance <ms>] [--offset-tolerance <ms>] [--transcription-frame-size <ms>] [--json]
 
 # Convert a MIDI file to a text file, which is read faster
 pyMV2H midi_converter -i <midi_file> -o <output_file>
@@ -171,6 +198,7 @@ pyMV2H --version
 |---|---|
 | `-g <reference>` | The reference (ground truth): a MIDI file or a converted text file, or a folder of them |
 | `-t <transcription>` | The transcription: a file, or a folder with files of the same names |
+| `--transcription-frame-size <ms>` | The time between two frames of the model which made the transcription (1000 / frames per second: `32` for 16 kHz audio with a hop of 512). Its notes are moved to the nearest frame, where the model put them before the MIDI file moved them to its ticks |
 | `--json` | Print the scores as JSON |
 | `--onset-tolerance <ms>` | `f1`: how far the start of a note can be from the reference (default: 50) |
 | `--offset-ratio <ratio>` | `f1`: how far the end of a note can be from the reference, as a part of the duration of the reference note, with 50 ms as the least. `0.2` is the rule of mir_eval (default: the ends are not compared) |

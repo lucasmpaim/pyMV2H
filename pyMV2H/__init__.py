@@ -41,31 +41,42 @@ def __dir__():
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-def _as_music(piece):
+def _as_music(piece, frame_size=None):
     """
-    The Music of a piece given as a Music, or as the path of a MIDI file or of a converted text file.
+    The Music of a piece given as a Music, or as the path of a MIDI file or of a converted text file,
+    with its notes on the frames of the model which wrote them when the size of a frame is given.
     """
     from .utils.music import Music
 
-    return piece if isinstance(piece, Music) else Music.from_file(piece)
+    music = piece if isinstance(piece, Music) else Music.from_file(piece)
+    return music if frame_size is None else music.quantized(frame_size)
 
 
-def compare(reference, transcription, weights=None):
+def compare(reference, transcription, weights=None, transcription_frame_size=None):
     """
     Compute the MV2H of a transcription against its reference. Both must be on the same clock.
 
     :param reference: the reference, as the path of a MIDI file or of a converted text file, or a Music
     :param transcription: the transcription, in any of the same forms
     :param weights: the MV2HWeights of each score in the average
+    :param transcription_frame_size: the time between two frames of the model which made the transcription,
+     in milliseconds (1000 / frames per second). The notes of the transcription are moved to the nearest
+     frame, which is where the model put them before they went through a MIDI file: see Music.quantized
     :return: the MV2H, with each score as a property
     """
     from .metrics.mv2h import mv2h
     from .utils.types import MV2HWeights
 
-    return mv2h(_as_music(reference), _as_music(transcription), weights if weights is not None else MV2HWeights())
+    return mv2h(
+        _as_music(reference), _as_music(transcription, transcription_frame_size),
+        weights if weights is not None else MV2HWeights()
+    )
 
 
-def note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=None, offset_ratio=None):
+def note_f1(
+        reference, transcription, onset_tolerance=None, offset_tolerance=None, offset_ratio=None,
+        transcription_frame_size=None
+):
     """
     Compute the F1 score of the notes of a transcription against its reference.
 
@@ -80,12 +91,15 @@ def note_f1(reference, transcription, onset_tolerance=None, offset_tolerance=Non
      the largest of that part of the duration and offset_tolerance (50 ms when it is not given):
      offset_ratio=0.2 is the default rule of mir_eval, 50 ms or 20% of the duration of the note.
      The ends of the notes are not compared when neither offset_tolerance nor offset_ratio is given
+    :param transcription_frame_size: the time between two frames of the model which made the transcription,
+     in milliseconds (1000 / frames per second). The notes of the transcription are moved to the nearest
+     frame, which is where the model put them before they went through a MIDI file: see Music.quantized
     :return: an F1Score, which unpacks as (f1, precision, recall)
     """
     from .metrics.multi_pitch import multi_pitch_accuracy
     from .utils.types import F1Score
 
     return F1Score(*multi_pitch_accuracy(
-        _as_music(reference).notes, _as_music(transcription).notes, return_f1_detail=True,
+        _as_music(reference).notes, _as_music(transcription, transcription_frame_size).notes, return_f1_detail=True,
         onset_tolerance=onset_tolerance, offset_tolerance=offset_tolerance, offset_ratio=offset_ratio
     ))

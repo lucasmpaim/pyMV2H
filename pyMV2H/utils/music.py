@@ -1,3 +1,4 @@
+import math
 from operator import attrgetter
 
 from pyMV2H.utils.comparators import note_sort_key
@@ -93,6 +94,36 @@ class Music:
 
         music = MidiConverter(file=file_name).to_music()
         music.file_name = file_name
+        return music
+
+    def quantized(self, frame_size: float) -> 'Music':
+        """
+        Create a copy of this music with the times of its notes moved to the nearest frame.
+
+        The notes of a model which works on frames start and end on a grid: every 32 ms for frames of
+        32 ms. A MIDI file cannot always hold those times. It counts in ticks, and at 480 ticks per beat
+        and 120 BPM a tick is 1.0417 ms: 32 ms is 30.72 ticks, the note is written at the nearest tick,
+        and it is read back up to a millisecond away from where the model put it. That is enough to
+        change the F1 score of a note which is off by exactly its tolerance, as happens on a grid.
+        Giving the size of the frame puts each note back on the frame it came from.
+
+        :param frame_size: the time between two frames of the model, in milliseconds
+         (1000 / frames per second: 32 for 16 kHz audio with a hop of 512 samples)
+        :return: a new Music; this one does not change
+        """
+        if not frame_size > 0:
+            raise ValueError(f'The frame size must be over 0 milliseconds, not {frame_size}')
+
+        def nearest_frame(time):
+            return math.floor(time / frame_size + 0.5) * frame_size
+
+        notes = [
+            Note(note.pitch, nearest_frame(note.onset), nearest_frame(note.score_onset),
+                 nearest_frame(note.score_offset), note.voice)
+            for note in self.notes
+        ]
+        music = Music(self.tatums, self.keys, notes, self.hierarchies)
+        music.file_name = self.file_name
         return music
 
     @staticmethod
