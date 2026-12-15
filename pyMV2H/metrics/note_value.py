@@ -1,31 +1,28 @@
-from pyMV2H.metrics.multi_pitch import multi_pitch_accuracy
 from pyMV2H.metrics.voice import voice_score
 from pyMV2H.utils.music import Music
 from pyMV2H.utils.algorithm_config import DURATION_DELTA
 from pyMV2H.utils.types import Note
 
 
-def note_value_score(p_music: Music, t_music: Music, multi_pitch_match=None, voice_match=None) -> float:
-    notes_check = voice_match
-    multi_pinch_check = multi_pitch_match
+def note_value_score(p_music: Music, t_music: Music, voice_match=None) -> float:
+    """
+    Computes the note value score: how close the duration of the transcribed notes is to the ground truth,
+    among the notes with the right pitch, onset and voice connections.
 
-    if notes_check is None:
-        _, notes_check = voice_score(p_music, t_music, return_match_mapping=True)
+    :param voice_match: the pairs (transcription note, ground truth note) returned by
+     voice_score(..., return_match_mapping=True), when it was already computed
+    """
+    if voice_match is None:
+        _, voice_match = voice_score(p_music, t_music, return_match_mapping=True)
 
-    if multi_pinch_check is None:
-        _, multi_pinch_check = multi_pitch_accuracy(
-            p_music.notes,
-            t_music.notes,
-            return_match_notes=True
-        )
-    if len(notes_check) == 0:
+    if len(voice_match) == 0:
         # No note has both its pitch and its voice right
         return 0.
 
     score_sum = 0.
-    for t_note in notes_check:
-        score_sum += _get_note_score(multi_pinch_check[t_note], t_note)
-    return score_sum / len(notes_check)
+    for t_note, p_note in voice_match:
+        score_sum += _get_note_score(p_note, t_note)
+    return score_sum / len(voice_match)
 
 
 def _get_note_score(p_note: Note, t_note: Note) -> float:

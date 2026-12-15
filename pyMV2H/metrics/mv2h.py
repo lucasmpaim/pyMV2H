@@ -14,11 +14,11 @@ def mv2h(
         weights: MV2HWeights = MV2HWeights()
 ):
 
-    multi_pitch, multi_pitch_match = multi_pitch_accuracy(p_music.notes, t_music.notes, True)
+    multi_pitch = multi_pitch_accuracy(p_music.notes, t_music.notes)
     voice, voice_match = voice_score(p_music, t_music, True)
     harmony = harmony_score(p_music, t_music)
     meter = meter_score(p_music, t_music)
-    note_value = note_value_score(p_music, t_music, multi_pitch_match, voice_match)
+    note_value = note_value_score(p_music, t_music, voice_match)
 
     # The raw scores: MV2H applies the weights.
     return MV2H(

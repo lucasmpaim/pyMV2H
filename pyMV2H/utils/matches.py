@@ -67,6 +67,18 @@ def match_notes(
     return matches, unmatched_p_notes, unmatched_t_notes
 
 
+def count_matches(
+    p_notes: list,
+    t_notes: list,
+    onset_tolerance: float = ONSET_DELTA,
+    offset_tolerance: Optional[float] = None
+) -> int:
+    """
+    The number of matches match_notes finds, without building them.
+    """
+    return len(_match_indexes(p_notes, t_notes, onset_tolerance, offset_tolerance))
+
+
 def _match_indexes(p_notes: list, t_notes: list, onset_tolerance: float, offset_tolerance: Optional[float]) -> dict:
     """
     The matches of match_notes, as the index of the ground truth note of each matched transcription note index.
